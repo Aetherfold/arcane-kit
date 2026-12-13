@@ -1,3 +1,13 @@
+## builds/v0.6.4
+
+### Bug fixes
+
+* bump dependencies([63cde22](https://github.com/getarcaneapp/kit/commit/63cde221d741d8c909e4999e7ab2cc435d52b643) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/builds/v0.6.3...builds/v0.6.4
+
 ## builds/v0.6.3
 
 ### Bug fixes
