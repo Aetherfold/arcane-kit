@@ -30,7 +30,7 @@ The build engine does not own durable persistence, Git repository credentials, r
 
 ## Getting started
 
-Arcane Builds requires Go 1.27 or newer.
+Arcane Builds requires go 1.27.5 or newer.
 
 ```sh
 go get kit.getarcane.app/builds@latest

@@ -1,6 +1,6 @@
 module kit.getarcane.app/builds
 
-go 1.27
+go 1.27.5
 
 replace (
 	kit.getarcane.app => ../kit
@@ -20,7 +20,7 @@ require (
 	github.com/moby/patternmatcher v0.6.1
 	github.com/opencontainers/image-spec v1.1.1
 	github.com/stretchr/testify v1.12.1
-	github.com/tonistiigi/fsutil v0.0.0-20261209151937-4358837182c7
+	github.com/tonistiigi/fsutil v0.0.0-20261211084129-5fbfb202d4e0
 	kit.getarcane.app v0.8.1
 	kit.getarcane.app/docker v0.3.7
 )
