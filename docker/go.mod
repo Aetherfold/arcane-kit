@@ -5,10 +5,10 @@ go 1.27.5
 replace kit.getarcane.app => ../kit
 
 require (
+	github.com/go-openapi/testify/v2 v2.8.2
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
 	github.com/samber/mo v1.17.0
-	github.com/stretchr/testify v1.12.1
 	kit.getarcane.app v0.8.2
 )
 
