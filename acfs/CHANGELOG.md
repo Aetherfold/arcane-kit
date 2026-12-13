@@ -1,3 +1,13 @@
+## acfs/v0.10.6
+
+### Bug fixes
+
+* bump dependencies([b27126a](https://github.com/getarcaneapp/kit/commit/b27126aa191334b8aa15f16e9bd078db91b3a13f) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/acfs/v0.10.5...acfs/v0.10.6
+
 ## acfs/v0.10.5
 
 ### Bug fixes
