@@ -1,3 +1,13 @@
+## builds/v0.6.5
+
+### Bug fixes
+
+* prefer BuildKit sessions for local builds([85cb768](https://github.com/getarcaneapp/kit/commit/85cb768061c443a94386a03865eb165d5b7b2d77) by @Kyle Mendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/builds/v0.6.4...builds/v0.6.5
+
 ## builds/v0.6.4
 
 ### Bug fixes
