@@ -1,3 +1,13 @@
+## tripwire/v0.2.5
+
+### Bug fixes
+
+* bump dependencies([db38e66](https://github.com/getarcaneapp/kit/commit/db38e66087d835ec5d3865ea9dc822a2ee7b714e) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/tripwire/v0.2.4...tripwire/v0.2.5
+
 ## tripwire/v0.2.4
 
 ### Bug fixes
