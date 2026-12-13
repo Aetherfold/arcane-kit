@@ -1,11 +1,11 @@
 module kit.getarcane.app/docker/convert
 
-go 1.27
+go 1.27.5
 
 replace kit.getarcane.app => ../../kit
 
 require (
-	github.com/compose-spec/compose-go/v2 v2.17.0
+	github.com/compose-spec/compose-go/v2 v2.18.0
 	github.com/docker/go-units v0.5.0
 	github.com/mattn/go-shellwords v1.0.17
 	go.yaml.in/yaml/v4 v4.0.0
