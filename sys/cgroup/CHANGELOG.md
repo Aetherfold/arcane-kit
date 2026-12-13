@@ -1,3 +1,13 @@
+## sys/cgroup/v0.4.2
+
+### Bug fixes
+
+* bump dependencies([671b744](https://github.com/getarcaneapp/kit/commit/671b7443912cc9bc18ac2e495f0195c21a2a362a) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/sys/cgroup/v0.4.1...sys/cgroup/v0.4.2
+
 ## sys/cgroup/v0.4.1
 
 ### Bug fixes
