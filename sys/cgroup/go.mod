@@ -1,6 +1,6 @@
 module kit.getarcane.app/sys/cgroup
 
-go 1.27
+go 1.27.5
 
 replace kit.getarcane.app => ../../kit
 
