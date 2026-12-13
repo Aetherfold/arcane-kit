@@ -1,3 +1,13 @@
+## kit/v0.8.2
+
+### Bug fixes
+
+* bump dependencies([101bc7e](https://github.com/getarcaneapp/kit/commit/101bc7e1fa3d0d75c9b01802cd42a96d747adf9b) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/kit/v0.8.1...kit/v0.8.2
+
 ## kit/v0.8.1
 
 ### Bug fixes
