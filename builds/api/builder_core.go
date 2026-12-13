@@ -16,7 +16,9 @@ import (
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
 	"github.com/moby/buildkit/session/auth/authprovider"
+	dockerbuild "github.com/moby/moby/api/types/build"
 	dockerregistry "github.com/moby/moby/api/types/registry"
+	dockerclient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	dockerutils "kit.getarcane.app/builds/pkg/docker"
@@ -90,38 +92,7 @@ func (b *Service) BuildImage(ctx context.Context, req types.BuildRequest, progre
 	buildSvc := b.withCachedRegistryAuth()
 
 	if providerName == "local" {
-		requiresDirectBuildkitSession, requiresErr := requiresDirectLocalBuildkitSessionForInput(fsInput)
-		if requiresErr != nil {
-			return nil, requiresErr
-		}
-		if !requiresDirectBuildkitSession {
-			return buildSvc.buildWithDocker(buildCtx, req, fsInput, progressWriter)
-		}
-
-		dockerClient, clientErr := buildSvc.dockerClientProvider.GetClient(buildCtx)
-		if clientErr != nil {
-			return nil, fmt.Errorf("failed to connect to Docker: %w", clientErr)
-		}
-
-		bk, bkErr := buildkit.New(buildCtx, "", dockerutils.ClientOpts(dockerClient)...)
-		if bkErr != nil {
-			return nil, fmt.Errorf("failed to connect to Docker BuildKit: %w", bkErr)
-		}
-
-		waitCtx, waitCancel := context.WithTimeout(buildCtx, 30*time.Second)
-		waitErr := bk.Wait(waitCtx)
-		waitCancel()
-		if waitErr != nil {
-			_ = bk.Close()
-			return nil, fmt.Errorf("failed to wait for Docker BuildKit: %w", waitErr)
-		}
-
-		return buildSvc.buildWithBuildkitSession(buildCtx, req, fsInput, progressWriter, providerName, &buildSession{
-			Client: bk,
-			Close: func(_ error) error {
-				return bk.Close()
-			},
-		})
+		return buildSvc.buildLocal(buildCtx, req, fsInput, progressWriter)
 	}
 
 	providerSession, err := buildSvc.newDepotSession(buildCtx, req)
@@ -130,6 +101,69 @@ func (b *Service) BuildImage(ctx context.Context, req types.BuildRequest, progre
 	}
 
 	return buildSvc.buildWithBuildkitSession(buildCtx, req, fsInput, progressWriter, providerName, providerSession)
+}
+
+func (b *Service) buildLocal(
+	ctx context.Context,
+	req types.BuildRequest,
+	fsInput buildFilesystemInput,
+	progressWriter io.Writer,
+) (*types.BuildResult, error) {
+	requiresDirectBuildkitSession, requiresErr := requiresDirectLocalBuildkitSessionForInput(fsInput)
+	if requiresErr != nil {
+		return nil, requiresErr
+	}
+
+	// BuildKit solve does not support Windows isolation; fall back to Docker's
+	// /build endpoint unless the Dockerfile requires direct BuildKit features.
+	if !requiresDirectBuildkitSession && strings.TrimSpace(req.Isolation) != "" {
+		return b.buildWithDocker(ctx, req, fsInput, progressWriter)
+	}
+
+	dockerClient, clientErr := b.dockerClientProvider.GetClient(ctx)
+	if clientErr != nil {
+		return nil, fmt.Errorf("failed to connect to Docker: %w", clientErr)
+	}
+
+	// Skip dialing /grpc on daemons that do not advertise BuildKit (e.g., Podman
+	// or classic builder) when the Dockerfile doesn't require direct BuildKit.
+	if !requiresDirectBuildkitSession {
+		ping, pingErr := dockerClient.Ping(ctx, dockerclient.PingOptions{})
+		if pingErr != nil || ping.BuilderVersion != dockerbuild.BuilderBuildKit {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return b.buildWithDocker(ctx, req, fsInput, progressWriter)
+		}
+	}
+
+	bk, bkErr := buildkit.New(ctx, "", dockerutils.ClientOpts(dockerClient)...)
+	if bkErr != nil {
+		if !requiresDirectBuildkitSession && ctx.Err() == nil {
+			b.logger.WarnContext(ctx, "failed to connect to Docker BuildKit, falling back to Docker build API", "error", bkErr)
+			return b.buildWithDocker(ctx, req, fsInput, progressWriter)
+		}
+		return nil, fmt.Errorf("failed to connect to Docker BuildKit: %w", bkErr)
+	}
+
+	waitCtx, waitCancel := context.WithTimeout(ctx, 30*time.Second)
+	waitErr := bk.Wait(waitCtx)
+	waitCancel()
+	if waitErr != nil {
+		_ = bk.Close()
+		if !requiresDirectBuildkitSession && ctx.Err() == nil {
+			b.logger.WarnContext(ctx, "Docker BuildKit session unavailable, falling back to Docker build API", "error", waitErr)
+			return b.buildWithDocker(ctx, req, fsInput, progressWriter)
+		}
+		return nil, fmt.Errorf("failed to wait for Docker BuildKit: %w", waitErr)
+	}
+
+	return b.buildWithBuildkitSession(ctx, req, fsInput, progressWriter, "local", &buildSession{
+		Client: bk,
+		Close: func(_ error) error {
+			return bk.Close()
+		},
+	})
 }
 
 func (b *Service) withCachedRegistryAuth() *Service {
