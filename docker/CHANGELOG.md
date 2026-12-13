@@ -1,3 +1,13 @@
+## docker/v0.3.8
+
+### Bug fixes
+
+* bump dependencies([f0b7b7f](https://github.com/getarcaneapp/kit/commit/f0b7b7fd59c144390be741bdbf7bafdc39e0ae2a) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/v0.3.7...docker/v0.3.8
+
 ## docker/v0.3.7
 
 ### Bug fixes
