@@ -1,6 +1,6 @@
 module kit.getarcane.app
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/jinzhu/copier v0.4.0
