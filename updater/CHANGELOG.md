@@ -1,3 +1,13 @@
+## updater/v0.14.7
+
+### Bug fixes
+
+* bump dependencies([900969a](https://github.com/getarcaneapp/kit/commit/900969a37afb6c2d228c90614fb76e23519d8867) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/updater/v0.14.6...updater/v0.14.7
+
 ## updater/v0.14.6
 
 ### Bug fixes
