@@ -5,8 +5,8 @@ go 1.27.5
 replace kit.getarcane.app => ../../kit
 
 require (
+	github.com/go-openapi/testify/v2 v2.8.2
 	github.com/shirou/gopsutil/v4 v4.26.11
-	github.com/stretchr/testify v1.12.1
 	kit.getarcane.app v0.8.2
 )
 
