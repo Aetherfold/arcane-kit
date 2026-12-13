@@ -51,3 +51,21 @@ update patch='false' all='false':
         echo "Tidying $module..."
         (cd "$module" && GOWORK=off go mod tidy)
     done
+    for module in {{ modules }}; do
+        scope="${module#./}"
+        files=("$scope/go.mod")
+        [ -f "$scope/go.sum" ] && files+=("$scope/go.sum")
+        git add -- "${files[@]}"
+        if ! git diff --cached --quiet -- "${files[@]}"; then
+            git commit -m "fix($scope): bump dependencies" -- "${files[@]}"
+        fi
+    done
+    work_files=()
+    [ -f go.work ] && work_files+=(go.work)
+    [ -f go.work.sum ] && work_files+=(go.work.sum)
+    if [ "${#work_files[@]}" -gt 0 ]; then
+        git add -- "${work_files[@]}"
+        if ! git diff --cached --quiet -- "${work_files[@]}"; then
+            git commit -m "chore: sync workspace dependencies" -- "${work_files[@]}"
+        fi
+    fi
