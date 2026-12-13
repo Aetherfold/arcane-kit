@@ -19,8 +19,8 @@ import (
 	"github.com/moby/buildkit/session/auth/authprovider"
 	dockerregistry "github.com/moby/moby/api/types/registry"
 	moby "github.com/moby/moby/client"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 
 	"kit.getarcane.app/builds/types"
 )

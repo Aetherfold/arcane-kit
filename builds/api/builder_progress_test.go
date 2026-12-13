@@ -11,8 +11,8 @@ import (
 
 	controlapi "github.com/moby/buildkit/api/services/control"
 	buildkit "github.com/moby/buildkit/client"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 )
 
 func TestStreamSolveStatus_DrainsChannelAfterCancel(t *testing.T) {
