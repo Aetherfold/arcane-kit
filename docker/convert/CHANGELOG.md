@@ -1,3 +1,13 @@
+## docker/convert/v0.5.0
+
+### New features
+
+* expose public types and errors directly from the root package([c2addc7](https://github.com/getarcaneapp/kit/commit/c2addc788e124ceaed76cae8e3b6fcfcc8fcc118) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/convert/v0.4.7...docker/convert/v0.5.0
+
 ## docker/convert/v0.4.7
 
 ### Bug fixes
