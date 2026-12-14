@@ -1,3 +1,13 @@
+## kit/v0.9.0
+
+### New features
+
+* add generic Option and NonZeroPtr helpers([a1c5830](https://github.com/getarcaneapp/kit/commit/a1c5830fdbfed7e7b3c4f8eccf5dfa1b8faa8638) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/kit/v0.8.3...kit/v0.9.0
+
 ## kit/v0.8.3
 
 ### Other
