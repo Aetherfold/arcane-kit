@@ -10,10 +10,9 @@ import (
 	"github.com/moby/buildkit/frontend/dockerfile/parser"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/builds/types"
 )
 
-func requiresDirectLocalBuildkitSession(req types.BuildRequest) (bool, error) {
+func requiresDirectLocalBuildkitSession(req BuildRequest) (bool, error) {
 	if strings.TrimSpace(req.DockerfileInline) != "" {
 		return dockerfileRequiresDirectBuildkitSession(req.DockerfileInline)
 	}

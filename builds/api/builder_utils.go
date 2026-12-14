@@ -9,14 +9,14 @@ import (
 	"strings"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/builds/types"
+
 	"kit.getarcane.app/utils"
 )
 
-func validateBuildRequest(req types.BuildRequest, providerName string) error {
+func validateBuildRequest(req BuildRequest, providerName string) error {
 	rawContextDir := strings.TrimSpace(req.ContextDir)
 	if rawContextDir == "" {
-		return &types.BuildContextDirRequiredError{}
+		return &BuildContextDirRequiredError{}
 	}
 
 	contextDir := filepath.Clean(rawContextDir)
@@ -29,11 +29,11 @@ func validateBuildRequest(req types.BuildRequest, providerName string) error {
 	}
 
 	if strings.TrimSpace(req.Dockerfile) != "" && strings.TrimSpace(req.DockerfileInline) != "" {
-		return &types.DockerfileAndInlineMutuallyExclusiveError{}
+		return &DockerfileAndInlineMutuallyExclusiveError{}
 	}
 
 	if providerName == "depot" && !req.Push {
-		return &types.DepotBuildPushRequiredError{}
+		return &DepotBuildPushRequiredError{}
 	}
 
 	unsupported := make([]string, 0, 5)
@@ -75,7 +75,7 @@ func validateBuildRequest(req types.BuildRequest, providerName string) error {
 	}
 
 	if len(req.Tags) == 0 && (req.Push || req.Load) {
-		return &types.BuildTagsRequiredError{}
+		return &BuildTagsRequiredError{}
 	}
 
 	if strings.TrimSpace(req.DockerfileInline) != "" {

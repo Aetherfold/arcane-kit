@@ -30,7 +30,7 @@ import (
 
 	"kit.getarcane.app"
 	dockerutils "kit.getarcane.app/builds/pkg/docker"
-	"kit.getarcane.app/builds/types"
+
 	"kit.getarcane.app/docker"
 )
 
@@ -88,10 +88,10 @@ func parseUlimits(values map[string]string) ([]*dockercontainer.Ulimit, error) {
 	return out, nil
 }
 
-func prepareBuildFilesystemInput(req types.BuildRequest) (buildFilesystemInput, error) {
+func prepareBuildFilesystemInput(req BuildRequest) (buildFilesystemInput, error) {
 	rawContextDir := strings.TrimSpace(req.ContextDir)
 	if rawContextDir == "" {
-		return buildFilesystemInput{}, &types.BuildContextDirRequiredError{}
+		return buildFilesystemInput{}, &BuildContextDirRequiredError{}
 	}
 	contextDir := filepath.Clean(rawContextDir)
 
@@ -138,7 +138,7 @@ func prepareBuildFilesystemInput(req types.BuildRequest) (buildFilesystemInput, 
 	}, nil
 }
 
-func prepareDockerBuildInput(req types.BuildRequest) (dockerBuildInput, error) {
+func prepareDockerBuildInput(req BuildRequest) (dockerBuildInput, error) {
 	fsInput, err := prepareBuildFilesystemInput(req)
 	if err != nil {
 		return dockerBuildInput{}, err
@@ -146,9 +146,9 @@ func prepareDockerBuildInput(req types.BuildRequest) (dockerBuildInput, error) {
 	return prepareDockerBuildInputWithFS(req, fsInput)
 }
 
-func prepareDockerBuildInputWithFS(req types.BuildRequest, fsInput buildFilesystemInput) (dockerBuildInput, error) {
+func prepareDockerBuildInputWithFS(req BuildRequest, fsInput buildFilesystemInput) (dockerBuildInput, error) {
 	if len(req.Platforms) > 1 {
-		return dockerBuildInput{}, &types.DockerBuildMultiPlatformUnsupportedError{}
+		return dockerBuildInput{}, &DockerBuildMultiPlatformUnsupportedError{}
 	}
 
 	ulimits, err := parseUlimits(req.Ulimits)
@@ -333,7 +333,7 @@ func (b *Service) pushDockerImages(
 }
 
 func buildDockerImageOptions(
-	req types.BuildRequest,
+	req BuildRequest,
 	input dockerBuildInput,
 	dockerfileForBuild string,
 	authConfigs map[string]dockerregistry.AuthConfig,
@@ -374,7 +374,7 @@ func buildDockerImageOptions(
 	}, nil
 }
 
-func (b *Service) buildWithDocker(ctx context.Context, req types.BuildRequest, fsInput buildFilesystemInput, progressWriter io.Writer) (*types.BuildResult, error) {
+func (b *Service) buildWithDocker(ctx context.Context, req BuildRequest, fsInput buildFilesystemInput, progressWriter io.Writer) (*BuildResult, error) {
 	dockerClient, err := b.dockerClientProvider.GetClient(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to Docker: %w", err)
@@ -408,7 +408,7 @@ func (b *Service) buildWithDocker(ctx context.Context, req types.BuildRequest, f
 		}
 	}
 
-	return &types.BuildResult{
+	return &BuildResult{
 		Provider: "local",
 		Digest:   digest,
 		Tags:     req.Tags,

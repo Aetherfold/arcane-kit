@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"kit.getarcane.app/builds/types"
+	"kit.getarcane.app/builds/api"
 	"kit.getarcane.app/git"
 )
 
@@ -44,16 +44,16 @@ func ParseGitBuildContextSource(raw string) (*GitBuildContextSource, bool, error
 
 	fragment = strings.TrimSpace(fragment)
 	if fragment == "" {
-		return nil, true, &types.GitBuildContextFragmentRequiredError{}
+		return nil, true, &api.GitBuildContextFragmentRequiredError{}
 	}
 
 	ref, subdir, hasSubdir := strings.Cut(fragment, ":")
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		return nil, true, &types.GitBuildContextRefRequiredError{}
+		return nil, true, &api.GitBuildContextRefRequiredError{}
 	}
 	if strings.HasPrefix(ref, "-") {
-		return nil, true, &types.GitBuildContextRefOptionError{}
+		return nil, true, &api.GitBuildContextRefOptionError{}
 	}
 
 	if !hasSubdir {
@@ -62,16 +62,16 @@ func ParseGitBuildContextSource(raw string) (*GitBuildContextSource, bool, error
 
 	subdir = strings.TrimSpace(subdir)
 	if subdir == "" {
-		return nil, true, &types.GitBuildContextSubdirRequiredError{}
+		return nil, true, &api.GitBuildContextSubdirRequiredError{}
 	}
 	subdir = strings.ReplaceAll(subdir, `\`, "/")
 	if strings.HasPrefix(subdir, "/") {
-		return nil, true, &types.GitBuildContextSubdirRelativeError{}
+		return nil, true, &api.GitBuildContextSubdirRelativeError{}
 	}
 
 	cleanSubdir := path.Clean(subdir)
 	if cleanSubdir == "." || cleanSubdir == ".." || strings.HasPrefix(cleanSubdir, "../") {
-		return nil, true, &types.GitBuildContextSubdirEscapesRepositoryError{}
+		return nil, true, &api.GitBuildContextSubdirEscapesRepositoryError{}
 	}
 
 	return newSource(ref, cleanSubdir), true, nil

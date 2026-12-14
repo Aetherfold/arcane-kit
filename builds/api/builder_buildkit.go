@@ -18,7 +18,7 @@ import (
 	"github.com/tonistiigi/fsutil"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/builds/types"
+
 	"kit.getarcane.app/docker"
 )
 
@@ -86,7 +86,7 @@ func parseBuildkitCacheEntries(values []string) ([]buildkit.CacheOptionsEntry, e
 	return entries, nil
 }
 
-func (b *Service) buildSolveOpt(ctx context.Context, req types.BuildRequest, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
+func (b *Service) buildSolveOpt(ctx context.Context, req BuildRequest, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
 	fsInput, err := prepareBuildFilesystemInput(req)
 	if err != nil {
 		return buildkit.SolveOpt{}, nil, nil, err
@@ -94,7 +94,7 @@ func (b *Service) buildSolveOpt(ctx context.Context, req types.BuildRequest, pro
 	return b.buildSolveOptWithFS(ctx, req, fsInput, providerName)
 }
 
-func (b *Service) buildSolveOptWithFS(ctx context.Context, req types.BuildRequest, fsInput buildFilesystemInput, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
+func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsInput buildFilesystemInput, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
 	if strings.TrimSpace(req.Isolation) != "" {
 		return buildkit.SolveOpt{}, nil, nil, fmt.Errorf("unsupported build options for provider %s: isolation", providerName)
 	}
@@ -224,7 +224,7 @@ func (b *Service) buildSolveOptWithFS(ctx context.Context, req types.BuildReques
 	}, waitLoad, cleanupAll, nil
 }
 
-func (b *Service) buildSolveExports(ctx context.Context, req types.BuildRequest, providerName string) ([]buildkit.ExportEntry, func() error, error) {
+func (b *Service) buildSolveExports(ctx context.Context, req BuildRequest, providerName string) ([]buildkit.ExportEntry, func() error, error) {
 	if providerName == "local" {
 		if !req.Load && !req.Push {
 			return nil, nil, nil

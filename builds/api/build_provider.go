@@ -14,7 +14,6 @@ import (
 	"github.com/moby/buildkit/client"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/builds/types"
 )
 
 type (
@@ -26,12 +25,12 @@ type (
 
 const depotFinishTimeout = 15 * time.Second
 
-func (b *Service) newDepotSession(ctx context.Context, req types.BuildRequest) (*buildSession, error) {
+func (b *Service) newDepotSession(ctx context.Context, req BuildRequest) (*buildSession, error) {
 	settings := b.settings.BuildSettings()
 	projectID := strings.TrimSpace(settings.DepotProjectID)
 	token := strings.TrimSpace(settings.DepotToken)
 	if projectID == "" || token == "" {
-		return nil, &types.DepotProjectCredentialsRequiredError{}
+		return nil, &DepotProjectCredentialsRequiredError{}
 	}
 
 	build, err := depotbuild.NewBuild(ctx, &cliv1.CreateBuildRequest{ProjectId: projectID}, token)

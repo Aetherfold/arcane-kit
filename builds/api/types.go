@@ -1,5 +1,4 @@
-// Package types defines public build engine request, response, and event contracts.
-package types
+package api
 
 import (
 	"context"

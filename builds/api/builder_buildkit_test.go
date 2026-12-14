@@ -11,12 +11,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	buildkit "github.com/moby/buildkit/client"
-	moby "github.com/moby/moby/client"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	"kit.getarcane.app/builds/types"
+	buildkit "github.com/moby/buildkit/client"
+	moby "github.com/moby/moby/client"
 )
 
 type (
@@ -30,7 +28,7 @@ func TestBuildSolveOpt_StagesInlineDockerfile(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "app.txt"), []byte("hello\n"), 0o644))
 
 	b := &Service{}
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:       contextDir,
 		DockerfileInline: "FROM alpine:3.20\nCOPY app.txt /app.txt\n",
 		BuildArgs: map[string]string{
@@ -68,7 +66,7 @@ func TestBuildSolveOpt_MountsContextDirectlyWithStagedDockerfile(t *testing.T) {
 	contextDir := t.TempDir()
 	b := &Service{}
 
-	solveOpt, _, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	solveOpt, _, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir:       contextDir,
 		DockerfileInline: "FROM alpine:3.20\n",
 	}, "local")
@@ -94,7 +92,7 @@ func TestBuildSolveOpt_LocalLoadUsesMobyExporter(t *testing.T) {
 	contextDir := createBuildkitTestContext(t)
 	b := &Service{}
 
-	solveOpt, loadErrCh, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	solveOpt, loadErrCh, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"arcane.local/app:test"},
@@ -115,7 +113,7 @@ func TestBuildSolveOpt_LocalPushAndLoadUsesSingleMobyExporter(t *testing.T) {
 	contextDir := createBuildkitTestContext(t)
 	b := &Service{}
 
-	solveOpt, loadErrCh, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	solveOpt, loadErrCh, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"registry.example.com/app:test"},
@@ -155,7 +153,7 @@ func TestBuildSolveOpt_NonLocalLoadKeepsDockerExporter(t *testing.T) {
 	require.NoError(t, err)
 
 	b := &Service{dockerClientProvider: testDockerClientProvider{client: client}}
-	solveOpt, waitLoad, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	solveOpt, waitLoad, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"arcane.local/app:test"},
@@ -194,7 +192,7 @@ func TestBuildSolveOpt_NonLocalLoadSkipsImageLoadWhenNeverExported(t *testing.T)
 	require.NoError(t, err)
 
 	b := &Service{dockerClientProvider: testDockerClientProvider{client: client}}
-	_, waitLoad, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	_, waitLoad, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"arcane.local/app:test"},
@@ -267,7 +265,7 @@ func TestBuildSolveOpt_ForwardsLocalBuildOptions(t *testing.T) {
 	contextDir := createBuildkitTestContext(t)
 	b := &Service{}
 
-	solveOpt, _, cleanup, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	solveOpt, _, cleanup, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"arcane.local/app:test"},
@@ -291,7 +289,7 @@ func TestBuildSolveOpt_RejectsIsolation(t *testing.T) {
 	contextDir := createBuildkitTestContext(t)
 	b := &Service{}
 
-	_, _, _, err := b.buildSolveOpt(t.Context(), types.BuildRequest{
+	_, _, _, err := b.buildSolveOpt(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Isolation:  "process",

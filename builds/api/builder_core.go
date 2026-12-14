@@ -22,15 +22,15 @@ import (
 
 	"kit.getarcane.app"
 	dockerutils "kit.getarcane.app/builds/pkg/docker"
-	"kit.getarcane.app/builds/types"
+
 	"kit.getarcane.app/utils"
 )
 
 type (
 	Service struct {
-		settings             types.SettingsProvider
-		dockerClientProvider types.DockerClientProvider
-		registryAuthProvider types.RegistryAuthProvider
+		settings             SettingsProvider
+		dockerClientProvider DockerClientProvider
+		registryAuthProvider RegistryAuthProvider
 		logger               *slog.Logger
 	}
 )
@@ -43,10 +43,10 @@ const (
 // are required; RegistryAuthProvider and Logger are optional.
 func NewService(cfg Config) (*Service, error) {
 	if cfg.SettingsProvider == nil {
-		return nil, &types.BuildSettingsProviderUnavailableError{}
+		return nil, &BuildSettingsProviderUnavailableError{}
 	}
 	if cfg.DockerClientProvider == nil {
-		return nil, &types.BuildDockerServiceUnavailableError{}
+		return nil, &BuildDockerServiceUnavailableError{}
 	}
 	return &Service{
 		settings:             cfg.SettingsProvider,
@@ -56,10 +56,10 @@ func NewService(cfg Config) (*Service, error) {
 	}, nil
 }
 
-func (b *Service) BuildImage(ctx context.Context, req types.BuildRequest, progressWriter io.Writer, _ string) (*types.BuildResult, error) {
+func (b *Service) BuildImage(ctx context.Context, req BuildRequest, progressWriter io.Writer, _ string) (*BuildResult, error) {
 	req.ContextDir = strings.TrimSpace(req.ContextDir)
 	if req.ContextDir == "" {
-		return nil, &types.BuildContextDirRequiredError{}
+		return nil, &BuildContextDirRequiredError{}
 	}
 
 	settings := b.settings.BuildSettings()
@@ -105,10 +105,10 @@ func (b *Service) BuildImage(ctx context.Context, req types.BuildRequest, progre
 
 func (b *Service) buildLocal(
 	ctx context.Context,
-	req types.BuildRequest,
+	req BuildRequest,
 	fsInput buildFilesystemInput,
 	progressWriter io.Writer,
-) (*types.BuildResult, error) {
+) (*BuildResult, error) {
 	requiresDirectBuildkitSession, requiresErr := requiresDirectLocalBuildkitSessionForInput(fsInput)
 	if requiresErr != nil {
 		return nil, requiresErr
@@ -180,12 +180,12 @@ func (b *Service) withCachedRegistryAuth() *Service {
 
 func (b *Service) buildWithBuildkitSession(
 	ctx context.Context,
-	req types.BuildRequest,
+	req BuildRequest,
 	fsInput buildFilesystemInput,
 	progressWriter io.Writer,
 	providerName string,
 	bkSession *buildSession,
-) (*types.BuildResult, error) {
+) (*BuildResult, error) {
 	var buildErr error
 	defer func() {
 		if cerr := bkSession.Close(buildErr); cerr != nil {
@@ -235,7 +235,7 @@ func (b *Service) buildWithBuildkitSession(
 		}
 	}
 
-	return &types.BuildResult{
+	return &BuildResult{
 		Provider: providerName,
 		Tags:     req.Tags,
 		Digest:   kit.FromPtr(resp).ExporterResponse["containerimage.digest"],
@@ -248,11 +248,11 @@ func wrapBuildkitSolveError(err error, providerName string) error {
 	}
 
 	if strings.Contains(err.Error(), `exporter "docker" could not be found`) {
-		return &types.BuildKitDockerExporterError{ProviderName: providerName, Err: err}
+		return &BuildKitDockerExporterError{ProviderName: providerName, Err: err}
 	}
 
 	if strings.Contains(err.Error(), `exporter "image" could not be found`) {
-		return &types.BuildKitImageExporterError{ProviderName: providerName, Err: err}
+		return &BuildKitImageExporterError{ProviderName: providerName, Err: err}
 	}
 
 	return err
@@ -295,7 +295,7 @@ func trimLabels(raw map[string]string) map[string]string {
 
 func buildkitAuthConfigProvider(
 	defaultProvider authprovider.AuthConfigProvider,
-	registryAuthProvider types.RegistryAuthProvider,
+	registryAuthProvider RegistryAuthProvider,
 	logger *slog.Logger,
 ) authprovider.AuthConfigProvider {
 	log := cmp.Or(logger, slog.Default())

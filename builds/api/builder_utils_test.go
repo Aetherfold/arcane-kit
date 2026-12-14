@@ -7,8 +7,6 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	"kit.getarcane.app/builds/types"
 )
 
 func createBuildContextWithDockerfile(t *testing.T) string {
@@ -22,7 +20,7 @@ func createBuildContextWithDockerfile(t *testing.T) string {
 
 func TestValidateBuildRequest_LocalProviderUnsupportedOptions(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:   contextDir,
 		Dockerfile:   "Dockerfile",
 		Tags:         []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -39,7 +37,7 @@ func TestValidateBuildRequest_LocalProviderUnsupportedOptions(t *testing.T) {
 
 func TestValidateBuildRequest_DepotProviderUnsupportedOptions(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -59,7 +57,7 @@ func TestValidateBuildRequest_DepotProviderUnsupportedOptions(t *testing.T) {
 
 func TestValidateBuildRequest_RespectsTrimmedValues(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:   contextDir,
 		Dockerfile:   "Dockerfile",
 		Tags:         []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -76,7 +74,7 @@ func TestValidateBuildRequest_RespectsTrimmedValues(t *testing.T) {
 
 func TestValidateBuildRequest_AllowsInlineDockerfile(t *testing.T) {
 	contextDir := t.TempDir()
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:       contextDir,
 		DockerfileInline: "FROM alpine:3.20\nRUN echo inline\n",
 		Tags:             []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -89,7 +87,7 @@ func TestValidateBuildRequest_AllowsInlineDockerfile(t *testing.T) {
 
 func TestValidateBuildRequest_RejectsDockerfileAndInlineTogether(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:       contextDir,
 		Dockerfile:       "Dockerfile",
 		DockerfileInline: "FROM alpine:3.20\n",
@@ -102,16 +100,16 @@ func TestValidateBuildRequest_RejectsDockerfileAndInlineTogether(t *testing.T) {
 }
 
 func TestValidateBuildRequest_ReturnsCommonTypedErrors(t *testing.T) {
-	err := validateBuildRequest(types.BuildRequest{}, "local")
+	err := validateBuildRequest(BuildRequest{}, "local")
 	require.Error(t, err)
 
-	var typedErr *types.BuildContextDirRequiredError
+	var typedErr *BuildContextDirRequiredError
 	assert.ErrorAs(t, err, &typedErr)
 }
 
 func TestPrepareDockerBuildInput_ReturnsCommonTypedErrors(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Platforms:  []string{"linux/amd64", "linux/arm64"},
@@ -120,21 +118,21 @@ func TestPrepareDockerBuildInput_ReturnsCommonTypedErrors(t *testing.T) {
 	_, err := prepareDockerBuildInput(req)
 	require.Error(t, err)
 
-	var typedErr *types.DockerBuildMultiPlatformUnsupportedError
+	var typedErr *DockerBuildMultiPlatformUnsupportedError
 	assert.ErrorAs(t, err, &typedErr)
 }
 
 func TestValidateBuildRequest_TrimsContextDirAndChecksFileTypes(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
 
-	err := validateBuildRequest(types.BuildRequest{
+	err := validateBuildRequest(BuildRequest{
 		ContextDir: "  " + contextDir + "  ",
 		Dockerfile: "Dockerfile",
 	}, "local")
 	require.NoError(t, err)
 
 	notADir := filepath.Join(contextDir, "Dockerfile")
-	err = validateBuildRequest(types.BuildRequest{
+	err = validateBuildRequest(BuildRequest{
 		ContextDir: notADir,
 		Dockerfile: "Dockerfile",
 	}, "local")
@@ -142,7 +140,7 @@ func TestValidateBuildRequest_TrimsContextDirAndChecksFileTypes(t *testing.T) {
 
 	dirAsDockerfile := filepath.Join(contextDir, "dockerfiles")
 	require.NoError(t, os.MkdirAll(dirAsDockerfile, 0o755))
-	err = validateBuildRequest(types.BuildRequest{
+	err = validateBuildRequest(BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "dockerfiles",
 	}, "local")

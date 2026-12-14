@@ -1,4 +1,4 @@
-package types
+package api
 
 import (
 	json "encoding/json/v2"

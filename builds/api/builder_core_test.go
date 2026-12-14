@@ -15,14 +15,12 @@ import (
 	"testing"
 
 	configtypes "github.com/docker/cli/cli/config/types"
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session/auth/authprovider"
 	dockerregistry "github.com/moby/moby/api/types/registry"
 	moby "github.com/moby/moby/client"
-	"github.com/go-openapi/testify/v2/assert"
-	"github.com/go-openapi/testify/v2/require"
-
-	"kit.getarcane.app/builds/types"
 )
 
 type (
@@ -126,8 +124,8 @@ func TestWrapBuildkitSolveError_WrapsDockerAndImageExporterErrors(t *testing.T) 
 	})
 }
 
-func (testSettingsProvider) BuildSettings() types.BuildSettings {
-	return types.BuildSettings{}
+func (testSettingsProvider) BuildSettings() BuildSettings {
+	return BuildSettings{}
 }
 
 func TestNewServiceReturnsBuildEngine(t *testing.T) {
@@ -137,15 +135,15 @@ func TestNewServiceReturnsBuildEngine(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	var _ types.Builder = service
+	var _ Builder = service
 }
 
 func TestNewServiceRequiresProviders(t *testing.T) {
 	_, err := NewService(Config{DockerClientProvider: testDockerClientProvider{}})
-	require.ErrorAs(t, err, new(*types.BuildSettingsProviderUnavailableError))
+	require.ErrorAs(t, err, new(*BuildSettingsProviderUnavailableError))
 
 	_, err = NewService(Config{SettingsProvider: testSettingsProvider{}})
-	require.ErrorAs(t, err, new(*types.BuildDockerServiceUnavailableError))
+	require.ErrorAs(t, err, new(*BuildDockerServiceUnavailableError))
 }
 
 func TestBuildImage_DropsBlankPlatforms(t *testing.T) {
@@ -176,13 +174,13 @@ func TestBuildImage_DropsBlankPlatforms(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = service.BuildImage(t.Context(), types.BuildRequest{
+	_, err = service.BuildImage(t.Context(), BuildRequest{
 		ContextDir: contextDir,
 		Tags:       []string{"arcane.local/app:test"},
 		Platforms:  []string{" ", "linux/amd64", ""},
 	}, io.Discard, "")
 	require.Error(t, err)
-	var multiPlatformErr *types.DockerBuildMultiPlatformUnsupportedError
+	var multiPlatformErr *DockerBuildMultiPlatformUnsupportedError
 	require.NotErrorAs(t, err, &multiPlatformErr)
 	assert.Len(t, <-platformCh, 1)
 }
@@ -196,7 +194,7 @@ func TestBuildWithBuildkitSession_WaitsForProgressStreamOnSolveError(t *testing.
 	}))
 	require.NoError(t, err)
 
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"arcane.local/app:test"},

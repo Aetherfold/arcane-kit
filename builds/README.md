@@ -19,12 +19,12 @@ Using Arcane Builds is a small image build flow:
 
 1. Create an `api.Service` with `api.Config`.
 2. Provide a `SettingsProvider`, a `DockerClientProvider`, and optionally a `RegistryAuthProvider`.
-3. Call `BuildImage` with a `types.BuildRequest`, progress writer, and optional service name.
+3. Call `BuildImage` with a `api.BuildRequest`, progress writer, and optional service name.
 4. The service resolves the effective provider from the request override or host settings.
 5. Local builds use the Docker Engine BuildKit API, with a direct BuildKit session for Dockerfiles that require session-backed features.
-6. BuildKit builds stream status as NDJSON `types.ProgressEvent` payloads and can load, push, or export image results depending on request options.
+6. BuildKit builds stream status as NDJSON payloads and can load, push, or export image results depending on request options.
 7. Registry auth configs are passed through to Docker build, BuildKit sessions, and image push operations.
-8. Results are returned as `types.BuildResult`.
+8. Results are returned as `api.BuildResult`.
 
 The build engine does not own durable persistence, Git repository credentials, remote Git checkout, user notifications, scheduling, or build history. Those can be added by the host application around the service.
 
@@ -39,8 +39,8 @@ go get kit.getarcane.app/builds@latest
 ```go
 type settingsProvider struct{}
 
-func (settingsProvider) BuildSettings() types.BuildSettings {
-	return types.BuildSettings{
+func (settingsProvider) BuildSettings() api.BuildSettings {
+	return api.BuildSettings{
 		BuildProvider:    "local",
 		BuildTimeoutSecs: 1800,
 	}
@@ -52,7 +52,7 @@ svc := api.NewService(api.Config{
 	RegistryAuthProvider: registryProvider,
 })
 
-result, err := svc.BuildImage(ctx, types.BuildRequest{
+result, err := svc.BuildImage(ctx, api.BuildRequest{
 	ContextDir: "/workspace/app",
 	Dockerfile: "Dockerfile",
 	Tags:       []string{"example/app:latest"},
@@ -65,7 +65,6 @@ For remote Git build contexts, parse the source with `pkg/contextsource`, clone 
 ## Package layout
 
 - `api`: public build service, adapter interfaces, provider selection, build execution, and log capture.
-- `types`: stable public DTOs for build settings, requests, results, progress events, and build-specific errors.
 - `pkg/contextsource`: Git build context parsing, validation, repository URL normalization, and probe detection helpers.
 - `pkg/docker`: Docker BuildKit client options and Docker JSON message stream draining.
 

@@ -19,16 +19,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 	"github.com/moby/buildkit/session"
 	sessionauth "github.com/moby/buildkit/session/auth"
 	dockerbuild "github.com/moby/moby/api/types/build"
 	dockercontainer "github.com/moby/moby/api/types/container"
 	dockerregistry "github.com/moby/moby/api/types/registry"
 	dockerclient "github.com/moby/moby/client"
-	"github.com/go-openapi/testify/v2/assert"
-	"github.com/go-openapi/testify/v2/require"
-
-	"kit.getarcane.app/builds/types"
 )
 
 type (
@@ -63,7 +61,7 @@ func readTarEntries(t *testing.T, r io.ReadCloser) map[string]tarEntry {
 
 func TestPrepareDockerBuildInput_RejectsMultiPlatform(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Platforms:  []string{"linux/amd64", "linux/arm64"},
@@ -76,7 +74,7 @@ func TestPrepareDockerBuildInput_RejectsMultiPlatform(t *testing.T) {
 
 func TestBuildDockerImageOptions_UsesBuildkitAndIncludesAuthConfigs(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -105,7 +103,7 @@ func TestBuildDockerImageOptions_UsesBuildkitAndIncludesAuthConfigs(t *testing.T
 
 func TestBuildDockerImageOptions_EmptyAuthConfigsBecomesNil(t *testing.T) {
 	contextDir := createBuildContextWithDockerfile(t)
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 		Tags:       []string{"ghcr.io/getarcaneapp/arcane:test"},
@@ -121,7 +119,7 @@ func TestBuildDockerImageOptions_EmptyAuthConfigsBecomesNil(t *testing.T) {
 func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 	testCases := []struct {
 		name               string
-		registryProvider   types.RegistryAuthProvider
+		registryProvider   RegistryAuthProvider
 		expectedUsername   string
 		expectedCredential string
 	}{
@@ -345,7 +343,7 @@ func TestOpenDockerBuildContext_StagesInlineDockerfile(t *testing.T) {
 	contextDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "app.txt"), []byte("hello\n"), 0o644))
 
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:       contextDir,
 		DockerfileInline: "FROM alpine:3.20\nCOPY app.txt /app.txt\n",
 	}
@@ -367,7 +365,7 @@ func TestOpenDockerBuildContext_StagesDockerfileExcludedByDockerignore(t *testin
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, ".dockerignore"), []byte("**/Dockerfile*\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "app.txt"), []byte("hello\n"), 0o644))
 
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile",
 	}
@@ -427,7 +425,7 @@ func TestOpenDockerBuildContext_StagesDockerfileExcludedByRootedDockerignorePatt
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "Dockerfile"), []byte("FROM alpine:3.20\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, ".dockerignore"), []byte("/Dockerfile\n"), 0o644))
 
-	input, err := prepareDockerBuildInput(types.BuildRequest{ContextDir: contextDir, Dockerfile: "Dockerfile"})
+	input, err := prepareDockerBuildInput(BuildRequest{ContextDir: contextDir, Dockerfile: "Dockerfile"})
 	require.NoError(t, err)
 	assert.True(t, input.dockerfileOutsideCtx)
 
@@ -464,7 +462,7 @@ func TestPrepareBuildFilesystemInput_DotDotPrefixedDockerfileIsInsideContext(t *
 	contextDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "..Dockerfile"), []byte("FROM alpine:3.20\n"), 0o644))
 
-	input, err := prepareBuildFilesystemInput(types.BuildRequest{ContextDir: contextDir, Dockerfile: "..Dockerfile"})
+	input, err := prepareBuildFilesystemInput(BuildRequest{ContextDir: contextDir, Dockerfile: "..Dockerfile"})
 	require.NoError(t, err)
 	assert.False(t, input.dockerfileOutsideCtx)
 	assert.Equal(t, "..Dockerfile", input.relDockerfile)
@@ -500,12 +498,12 @@ func TestParseUlimits(t *testing.T) {
 }
 
 func TestPrepareBuildFilesystemInput_RejectsEmptyContextDir(t *testing.T) {
-	_, err := prepareBuildFilesystemInput(types.BuildRequest{})
-	require.ErrorAs(t, err, new(*types.BuildContextDirRequiredError))
+	_, err := prepareBuildFilesystemInput(BuildRequest{})
+	require.ErrorAs(t, err, new(*BuildContextDirRequiredError))
 }
 
 func TestPrepareDockerBuildInput_RejectsInvalidUlimit(t *testing.T) {
-	_, err := prepareDockerBuildInput(types.BuildRequest{
+	_, err := prepareDockerBuildInput(BuildRequest{
 		ContextDir: createBuildContextWithDockerfile(t),
 		Dockerfile: "Dockerfile",
 		Ulimits:    map[string]string{"nofile": "2048:1024"},
@@ -515,7 +513,7 @@ func TestPrepareDockerBuildInput_RejectsInvalidUlimit(t *testing.T) {
 }
 
 func TestBuildDockerImageOptions_NormalizesPlatformArchitecture(t *testing.T) {
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir: createBuildContextWithDockerfile(t),
 		Dockerfile: "Dockerfile",
 		Platforms:  []string{"linux/x86_64"},
@@ -620,7 +618,7 @@ func TestBuildWithDocker_KeepsStagedDockerfileWhenDockerignoreMatchesPattern(t *
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
 
-	req := types.BuildRequest{
+	req := BuildRequest{
 		ContextDir:       contextDir,
 		DockerfileInline: "FROM alpine:3.20\nCOPY app.txt /app.txt\n",
 		Tags:             []string{"arcane.local/app:test"},

@@ -6,7 +6,7 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
-	"kit.getarcane.app/builds/types"
+	"kit.getarcane.app/builds/api"
 )
 
 func TestParseGitBuildContextSource(t *testing.T) {
@@ -61,61 +61,61 @@ func TestParseGitBuildContextSource(t *testing.T) {
 			name:    "empty fragment",
 			raw:     "https://github.com/acme/app.git#   ",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextFragmentRequiredError{},
+			wantErr: &api.GitBuildContextFragmentRequiredError{},
 		},
 		{
 			name:    "empty ref with subdir",
 			raw:     "https://github.com/acme/app.git#:services/api",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextRefRequiredError{},
+			wantErr: &api.GitBuildContextRefRequiredError{},
 		},
 		{
 			name:    "ref that looks like an option",
 			raw:     "https://github.com/acme/app.git#--upload-pack=touch",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextRefOptionError{},
+			wantErr: &api.GitBuildContextRefOptionError{},
 		},
 		{
 			name:    "option ref with subdir",
 			raw:     "https://github.com/acme/app.git# -c:src",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextRefOptionError{},
+			wantErr: &api.GitBuildContextRefOptionError{},
 		},
 		{
 			name:    "empty subdir",
 			raw:     "https://github.com/acme/app.git#main: ",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirRequiredError{},
+			wantErr: &api.GitBuildContextSubdirRequiredError{},
 		},
 		{
 			name:    "absolute subdir",
 			raw:     "https://github.com/acme/app.git#main:/etc",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirRelativeError{},
+			wantErr: &api.GitBuildContextSubdirRelativeError{},
 		},
 		{
 			name:    "rooted backslash subdir",
 			raw:     `https://github.com/acme/app.git#main:\Windows\System32`,
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirRelativeError{},
+			wantErr: &api.GitBuildContextSubdirRelativeError{},
 		},
 		{
 			name:    "dot subdir",
 			raw:     "https://github.com/acme/app.git#main:.",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirEscapesRepositoryError{},
+			wantErr: &api.GitBuildContextSubdirEscapesRepositoryError{},
 		},
 		{
 			name:    "parent escape subdir",
 			raw:     "https://github.com/acme/app.git#main:a/../../secret",
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirEscapesRepositoryError{},
+			wantErr: &api.GitBuildContextSubdirEscapesRepositoryError{},
 		},
 		{
 			name:    "backslash escape subdir",
 			raw:     `https://github.com/acme/app.git#main:..\..\etc`,
 			wantOK:  true,
-			wantErr: &types.GitBuildContextSubdirEscapesRepositoryError{},
+			wantErr: &api.GitBuildContextSubdirEscapesRepositoryError{},
 		},
 	}
 

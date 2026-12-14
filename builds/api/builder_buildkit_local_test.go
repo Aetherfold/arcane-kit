@@ -7,8 +7,6 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	"kit.getarcane.app/builds/types"
 )
 
 func TestDockerfileRequiresDirectBuildkitSession(t *testing.T) {
@@ -51,7 +49,7 @@ func TestRequiresDirectLocalBuildkitSession_ReadsRequestedDockerfile(t *testing.
 	contextDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(contextDir, "Dockerfile.custom"), []byte("FROM alpine:3.20\nRUN --mount=type=cache,target=/tmp/cache echo hi\n"), 0o644))
 
-	required, err := requiresDirectLocalBuildkitSession(types.BuildRequest{
+	required, err := requiresDirectLocalBuildkitSession(BuildRequest{
 		ContextDir: contextDir,
 		Dockerfile: "Dockerfile.custom",
 	})
@@ -60,7 +58,7 @@ func TestRequiresDirectLocalBuildkitSession_ReadsRequestedDockerfile(t *testing.
 }
 
 func TestRequiresDirectLocalBuildkitSession_UsesInlineDockerfile(t *testing.T) {
-	required, err := requiresDirectLocalBuildkitSession(types.BuildRequest{
+	required, err := requiresDirectLocalBuildkitSession(BuildRequest{
 		ContextDir:       t.TempDir(),
 		DockerfileInline: "FROM alpine:3.20\nRUN --mount=type=cache,target=/tmp/cache echo hi\n",
 	})
