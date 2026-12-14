@@ -10,7 +10,7 @@ Shared Go packages and nested modules for Arcane.
 </div>
 
 > [!IMPORTANT]
-> All modules are under development. The API may change at anytime before v1.0.0.
+> All modules are under development. The API may change at anytime.
 
 ## Modules
 
