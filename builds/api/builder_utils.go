@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"kit.getarcane.app"
-
 	"kit.getarcane.app/utils"
 )
 

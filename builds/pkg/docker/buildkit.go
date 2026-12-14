@@ -4,9 +4,9 @@ import (
 	"context"
 	"net"
 
-	bkclient "github.com/moby/buildkit/client"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 )
 
 /*
@@ -26,17 +26,17 @@ Changes for Arcane: package name and client import path adjusted.
 // Example:
 //
 //	bkclient.New(ctx, "", ClientOpts(c)...)
-func ClientOpts(c client.HijackDialer) []bkclient.ClientOpt {
-	return []bkclient.ClientOpt{
-		bkclient.WithSessionDialer(SessionDialer(c)),
-		bkclient.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+func ClientOpts(c mobyClient.HijackDialer) []mobyBuildkitClient.ClientOpt {
+	return []mobyBuildkitClient.ClientOpt{
+		mobyBuildkitClient.WithSessionDialer(SessionDialer(c)),
+		mobyBuildkitClient.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
 			return c.DialHijack(ctx, "/grpc", "h2c", nil)
 		}),
 	}
 }
 
 // SessionDialer returns a BuildKit session dialer backed by the Docker API.
-func SessionDialer(c client.HijackDialer) session.Dialer {
+func SessionDialer(c mobyClient.HijackDialer) session.Dialer {
 	return func(ctx context.Context, proto string, meta map[string][]string) (net.Conn, error) {
 		return c.DialHijack(ctx, "/session", proto, meta)
 	}

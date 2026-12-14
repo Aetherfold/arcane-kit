@@ -12,17 +12,16 @@ import (
 	"time"
 
 	"github.com/docker/cli/cli/config"
-	configtypes "github.com/docker/cli/cli/config/types"
-	buildkit "github.com/moby/buildkit/client"
+	"github.com/docker/cli/cli/config/types"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
 	"github.com/moby/buildkit/session/auth/authprovider"
-	dockerbuild "github.com/moby/moby/api/types/build"
-	dockerregistry "github.com/moby/moby/api/types/registry"
-	dockerclient "github.com/moby/moby/client"
+	mobyBuild "github.com/moby/moby/api/types/build"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
-	dockerutils "kit.getarcane.app/builds/pkg/docker"
-
+	buildDocker "kit.getarcane.app/builds/pkg/docker"
 	"kit.getarcane.app/utils"
 )
 
@@ -128,8 +127,8 @@ func (b *Service) buildLocal(
 	// Skip dialing /grpc on daemons that do not advertise BuildKit (e.g., Podman
 	// or classic builder) when the Dockerfile doesn't require direct BuildKit.
 	if !requiresDirectBuildkitSession {
-		ping, pingErr := dockerClient.Ping(ctx, dockerclient.PingOptions{})
-		if pingErr != nil || ping.BuilderVersion != dockerbuild.BuilderBuildKit {
+		ping, pingErr := dockerClient.Ping(ctx, mobyClient.PingOptions{})
+		if pingErr != nil || ping.BuilderVersion != mobyBuild.BuilderBuildKit {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -137,7 +136,7 @@ func (b *Service) buildLocal(
 		}
 	}
 
-	bk, bkErr := buildkit.New(ctx, "", dockerutils.ClientOpts(dockerClient)...)
+	bk, bkErr := mobyBuildkitClient.New(ctx, "", buildDocker.ClientOpts(dockerClient)...)
 	if bkErr != nil {
 		if !requiresDirectBuildkitSession && ctx.Err() == nil {
 			b.logger.WarnContext(ctx, "failed to connect to Docker BuildKit, falling back to Docker build API", "error", bkErr)
@@ -200,7 +199,7 @@ func (b *Service) buildWithBuildkitSession(
 	}
 	defer cleanupSolveOpt()
 
-	statusCh := make(chan *buildkit.SolveStatus, 16)
+	statusCh := make(chan *mobyBuildkitClient.SolveStatus, 16)
 	streamErrCh := make(chan error, 1)
 	go func() {
 		streamErrCh <- streamSolveStatus(ctx, statusCh, progressWriter)
@@ -268,7 +267,7 @@ func (b *Service) dockerAuthProvider() session.Attachable {
 	})
 }
 
-func (b *Service) loadRegistryAuthConfigs(ctx context.Context, progressWriter io.Writer, action string) map[string]dockerregistry.AuthConfig {
+func (b *Service) loadRegistryAuthConfigs(ctx context.Context, progressWriter io.Writer, action string) map[string]mobyRegistry.AuthConfig {
 	if b.registryAuthProvider == nil {
 		return nil
 	}
@@ -300,13 +299,13 @@ func buildkitAuthConfigProvider(
 ) authprovider.AuthConfigProvider {
 	log := cmp.Or(logger, slog.Default())
 	cachedProvider := cacheRegistryAuthProvider(registryAuthProvider)
-	return func(ctx context.Context, host string, scope []string, cacheCheck authprovider.ExpireCachedAuthCheck) (configtypes.AuthConfig, error) {
+	return func(ctx context.Context, host string, scope []string, cacheCheck authprovider.ExpireCachedAuthCheck) (types.AuthConfig, error) {
 		if cachedProvider != nil {
 			authConfigs, err := cachedProvider.GetAllRegistryAuthConfigs(ctx)
 			if err != nil {
 				log.WarnContext(ctx, "failed to resolve build registry auth from database, falling back to docker config", "registry", host, "error", err)
 			} else if registryCfg, ok := lookupRegistryAuth(authConfigs, host); ok {
-				return configtypes.AuthConfig{
+				return types.AuthConfig{
 					Username:      registryCfg.Username,
 					Password:      registryCfg.Password,
 					Auth:          registryCfg.Auth,

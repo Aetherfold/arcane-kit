@@ -3,21 +3,21 @@ package api
 import (
 	"bytes"
 	"context"
-	json "encoding/json/v2"
+	"encoding/json/v2"
 	"io"
 	"strings"
 	"testing"
 	"time"
 
-	controlapi "github.com/moby/buildkit/api/services/control"
-	buildkit "github.com/moby/buildkit/client"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	mobyBuildkitControl "github.com/moby/buildkit/api/services/control"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 )
 
 func TestStreamSolveStatus_DrainsChannelAfterCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	ch := make(chan *buildkit.SolveStatus, 1)
+	ch := make(chan *mobyBuildkitClient.SolveStatus, 1)
 	errCh := make(chan error, 1)
 
 	go func() {
@@ -29,7 +29,7 @@ func TestStreamSolveStatus_DrainsChannelAfterCancel(t *testing.T) {
 	sent := make(chan struct{})
 	go func() {
 		for range 32 {
-			ch <- &buildkit.SolveStatus{}
+			ch <- &mobyBuildkitClient.SolveStatus{}
 		}
 		close(ch)
 		close(sent)
@@ -46,14 +46,14 @@ func TestStreamSolveStatus_DrainsChannelAfterCancel(t *testing.T) {
 
 func TestRenderDockerBuildStream(t *testing.T) {
 	t.Run("decodes buildkit trace, image id, and plain stream lines", func(t *testing.T) {
-		traceBytes, err := (&controlapi.StatusResponse{
-			Vertexes: []*controlapi.Vertex{
+		traceBytes, err := (&mobyBuildkitControl.StatusResponse{
+			Vertexes: []*mobyBuildkitControl.Vertex{
 				{
 					Digest: "sha256:1111",
 					Name:   "RUN echo hello",
 				},
 			},
-			Logs: []*controlapi.VertexLog{
+			Logs: []*mobyBuildkitControl.VertexLog{
 				{
 					Vertex: "sha256:1111",
 					Stream: 1,

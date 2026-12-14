@@ -13,20 +13,19 @@ import (
 	"strings"
 	"sync"
 
-	buildkit "github.com/moby/buildkit/client"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
 	"github.com/tonistiigi/fsutil"
 
 	"kit.getarcane.app"
-
 	"kit.getarcane.app/docker"
 )
 
 // parseBuildkitCacheEntries parses --cache-from/--cache-to style values.
 // A value without "=" is shorthand for a registry cache ref; otherwise it is a
 // CSV list of key=value attributes, so quoted fields may contain commas.
-func parseBuildkitCacheEntries(values []string) ([]buildkit.CacheOptionsEntry, error) {
-	entries := make([]buildkit.CacheOptionsEntry, 0, len(values))
+func parseBuildkitCacheEntries(values []string) ([]mobyBuildkitClient.CacheOptionsEntry, error) {
+	entries := make([]mobyBuildkitClient.CacheOptionsEntry, 0, len(values))
 
 	for _, raw := range values {
 		raw = strings.TrimSpace(raw)
@@ -35,7 +34,7 @@ func parseBuildkitCacheEntries(values []string) ([]buildkit.CacheOptionsEntry, e
 		}
 
 		if !strings.Contains(raw, "=") {
-			entries = append(entries, buildkit.CacheOptionsEntry{
+			entries = append(entries, mobyBuildkitClient.CacheOptionsEntry{
 				Type:  "registry",
 				Attrs: map[string]string{"ref": raw},
 			})
@@ -73,7 +72,7 @@ func parseBuildkitCacheEntries(values []string) ([]buildkit.CacheOptionsEntry, e
 			attrs[key] = value
 		}
 
-		entries = append(entries, buildkit.CacheOptionsEntry{
+		entries = append(entries, mobyBuildkitClient.CacheOptionsEntry{
 			Type:  cmp.Or(cacheType, "registry"),
 			Attrs: attrs,
 		})
@@ -86,31 +85,31 @@ func parseBuildkitCacheEntries(values []string) ([]buildkit.CacheOptionsEntry, e
 	return entries, nil
 }
 
-func (b *Service) buildSolveOpt(ctx context.Context, req BuildRequest, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
+func (b *Service) buildSolveOpt(ctx context.Context, req BuildRequest, providerName string) (mobyBuildkitClient.SolveOpt, func() error, func(), error) {
 	fsInput, err := prepareBuildFilesystemInput(req)
 	if err != nil {
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 	return b.buildSolveOptWithFS(ctx, req, fsInput, providerName)
 }
 
-func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsInput buildFilesystemInput, providerName string) (buildkit.SolveOpt, func() error, func(), error) {
+func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsInput buildFilesystemInput, providerName string) (mobyBuildkitClient.SolveOpt, func() error, func(), error) {
 	if strings.TrimSpace(req.Isolation) != "" {
-		return buildkit.SolveOpt{}, nil, nil, fmt.Errorf("unsupported build options for provider %s: isolation", providerName)
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, fmt.Errorf("unsupported build options for provider %s: isolation", providerName)
 	}
 
 	ulimits, err := parseUlimits(req.Ulimits)
 	if err != nil {
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 
 	cacheImports, err := parseBuildkitCacheEntries(req.CacheFrom)
 	if err != nil {
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 	cacheExports, err := parseBuildkitCacheEntries(req.CacheTo)
 	if err != nil {
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 
 	// The context is mounted as is, so BuildKit applies its .dockerignore; only
@@ -131,7 +130,7 @@ func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsI
 		return dir, name, func() { _ = os.RemoveAll(dir) }, nil
 	}()
 	if err != nil {
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 
 	frontendAttrs := map[string]string{
@@ -178,18 +177,18 @@ func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsI
 	contextMount, err := fsutil.NewFS(fsInput.contextDir)
 	if err != nil {
 		cleanup()
-		return buildkit.SolveOpt{}, nil, nil, fmt.Errorf("failed to prepare build context mount: %w", err)
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, fmt.Errorf("failed to prepare build context mount: %w", err)
 	}
 	dockerfileMount, err := fsutil.NewFS(dockerfileDir)
 	if err != nil {
 		cleanup()
-		return buildkit.SolveOpt{}, nil, nil, fmt.Errorf("failed to prepare Dockerfile mount: %w", err)
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, fmt.Errorf("failed to prepare Dockerfile mount: %w", err)
 	}
 
 	exports, waitLoad, err := b.buildSolveExports(ctx, req, providerName)
 	if err != nil {
 		cleanup()
-		return buildkit.SolveOpt{}, nil, nil, err
+		return mobyBuildkitClient.SolveOpt{}, nil, nil, err
 	}
 
 	cleanupAll := cleanup
@@ -209,7 +208,7 @@ func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsI
 		entitlements = append(entitlements, "network.host")
 	}
 
-	return buildkit.SolveOpt{
+	return mobyBuildkitClient.SolveOpt{
 		Exports: exports,
 		LocalMounts: map[string]fsutil.FS{
 			"context":    contextMount,
@@ -224,20 +223,20 @@ func (b *Service) buildSolveOptWithFS(ctx context.Context, req BuildRequest, fsI
 	}, waitLoad, cleanupAll, nil
 }
 
-func (b *Service) buildSolveExports(ctx context.Context, req BuildRequest, providerName string) ([]buildkit.ExportEntry, func() error, error) {
+func (b *Service) buildSolveExports(ctx context.Context, req BuildRequest, providerName string) ([]mobyBuildkitClient.ExportEntry, func() error, error) {
 	if providerName == "local" {
 		if !req.Load && !req.Push {
 			return nil, nil, nil
 		}
-		return []buildkit.ExportEntry{{
+		return []mobyBuildkitClient.ExportEntry{{
 			Type:  "moby",
 			Attrs: map[string]string{"name": strings.Join(req.Tags, ",")},
 		}}, nil, nil
 	}
 
-	var exports []buildkit.ExportEntry
+	var exports []mobyBuildkitClient.ExportEntry
 	if req.Push {
-		exports = append(exports, buildkit.ExportEntry{
+		exports = append(exports, mobyBuildkitClient.ExportEntry{
 			Type: "image",
 			Attrs: map[string]string{
 				"name":           strings.Join(req.Tags, ","),
@@ -277,7 +276,7 @@ func (b *Service) buildSolveExports(ctx context.Context, req BuildRequest, provi
 		return loadErr
 	}
 
-	return append(exports, buildkit.ExportEntry{
+	return append(exports, mobyBuildkitClient.ExportEntry{
 		Type:  "docker",
 		Attrs: kit.Ternary(len(req.Tags) > 0, map[string]string{"name": strings.Join(req.Tags, ",")}, map[string]string{}),
 		Output: func(_ map[string]string) (io.WriteCloser, error) {

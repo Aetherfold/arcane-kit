@@ -20,17 +20,16 @@ import (
 	"github.com/docker/go-units"
 	"github.com/moby/buildkit/session"
 	"github.com/moby/go-archive"
-	dockerbuild "github.com/moby/moby/api/types/build"
-	dockercontainer "github.com/moby/moby/api/types/container"
-	dockerregistry "github.com/moby/moby/api/types/registry"
-	dockerclient "github.com/moby/moby/client"
+	mobyBuild "github.com/moby/moby/api/types/build"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
+	mobyClient "github.com/moby/moby/client"
 	"github.com/moby/patternmatcher"
 	"github.com/moby/patternmatcher/ignorefile"
-	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"github.com/opencontainers/image-spec/specs-go/v1"
 
 	"kit.getarcane.app"
-	dockerutils "kit.getarcane.app/builds/pkg/docker"
-
+	buildDocker "kit.getarcane.app/builds/pkg/docker"
 	"kit.getarcane.app/docker"
 )
 
@@ -42,7 +41,7 @@ type (
 		networkMode string
 		isolation   string
 		cacheFrom   []string
-		ulimits     []*dockercontainer.Ulimit
+		ulimits     []*mobyContainer.Ulimit
 		extraHosts  []string
 		buildFilesystemInput
 		shmSize    int64
@@ -61,12 +60,12 @@ type (
 	}
 )
 
-func parseUlimits(values map[string]string) ([]*dockercontainer.Ulimit, error) {
+func parseUlimits(values map[string]string) ([]*mobyContainer.Ulimit, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
 
-	out := make([]*dockercontainer.Ulimit, 0, len(values))
+	out := make([]*mobyContainer.Ulimit, 0, len(values))
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		spec := strings.TrimSpace(name)
 		raw := strings.TrimSpace(values[name])
@@ -261,9 +260,9 @@ func stageDockerfile(input buildFilesystemInput, dir string) (string, error) {
 
 func (b *Service) performDockerBuild(
 	ctx context.Context,
-	dockerClient *dockerclient.Client,
+	dockerClient *mobyClient.Client,
 	buildContext io.Reader,
-	buildOpts dockerclient.ImageBuildOptions,
+	buildOpts mobyClient.ImageBuildOptions,
 	progressWriter io.Writer,
 ) (digest string, retErr error) {
 	buildSession, err := session.NewSession(ctx, "")
@@ -277,7 +276,7 @@ func (b *Service) performDockerBuild(
 	sessionCtx, cancelSession := context.WithCancel(ctx)
 	sessionErrCh := make(chan error, 1)
 	go func() {
-		sessionErrCh <- buildSession.Run(sessionCtx, dockerutils.SessionDialer(dockerClient))
+		sessionErrCh <- buildSession.Run(sessionCtx, buildDocker.SessionDialer(dockerClient))
 	}()
 	defer func() {
 		cancelSession()
@@ -300,7 +299,7 @@ func (b *Service) performDockerBuild(
 
 func (b *Service) pushDockerImages(
 	ctx context.Context,
-	dockerClient *dockerclient.Client,
+	dockerClient *mobyClient.Client,
 	tags []string,
 	progressWriter io.Writer,
 ) error {
@@ -310,7 +309,7 @@ func (b *Service) pushDockerImages(
 		if strings.TrimSpace(tag) == "" {
 			continue
 		}
-		pushResp, pushErr := dockerClient.ImagePush(ctx, tag, dockerclient.ImagePushOptions{
+		pushResp, pushErr := dockerClient.ImagePush(ctx, tag, mobyClient.ImagePushOptions{
 			RegistryAuth: func() string {
 				authHeader, authErr := registryAuthHeaderForImage(authConfigs, dockerConfig, tag)
 				if authErr != nil {
@@ -336,9 +335,9 @@ func buildDockerImageOptions(
 	req BuildRequest,
 	input dockerBuildInput,
 	dockerfileForBuild string,
-	authConfigs map[string]dockerregistry.AuthConfig,
-) (dockerclient.ImageBuildOptions, error) {
-	platformSpecs, parseErr := func() ([]ocispec.Platform, error) {
+	authConfigs map[string]mobyRegistry.AuthConfig,
+) (mobyClient.ImageBuildOptions, error) {
+	platformSpecs, parseErr := func() ([]v1.Platform, error) {
 		if input.platform == "" {
 			return nil, nil
 		}
@@ -346,14 +345,14 @@ func buildDockerImageOptions(
 		if err != nil {
 			return nil, err
 		}
-		return []ocispec.Platform{platform}, nil
+		return []v1.Platform{platform}, nil
 	}()
 	if parseErr != nil {
-		return dockerclient.ImageBuildOptions{}, parseErr
+		return mobyClient.ImageBuildOptions{}, parseErr
 	}
 
-	return dockerclient.ImageBuildOptions{
-		Version:     dockerbuild.BuilderBuildKit,
+	return mobyClient.ImageBuildOptions{
+		Version:     mobyBuild.BuilderBuildKit,
 		Tags:        req.Tags,
 		Dockerfile:  dockerfileForBuild,
 		Remove:      true,
@@ -365,7 +364,7 @@ func buildDockerImageOptions(
 		NoCache:     input.noCache,
 		PullParent:  input.pullParent,
 		NetworkMode: input.networkMode,
-		Isolation:   dockercontainer.Isolation(input.isolation),
+		Isolation:   mobyContainer.Isolation(input.isolation),
 		ShmSize:     input.shmSize,
 		Ulimits:     input.ulimits,
 		ExtraHosts:  input.extraHosts,

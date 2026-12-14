@@ -22,16 +22,16 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/moby/buildkit/session"
-	sessionauth "github.com/moby/buildkit/session/auth"
-	dockerbuild "github.com/moby/moby/api/types/build"
-	dockercontainer "github.com/moby/moby/api/types/container"
-	dockerregistry "github.com/moby/moby/api/types/registry"
-	dockerclient "github.com/moby/moby/client"
+	"github.com/moby/buildkit/session/auth"
+	mobyBuild "github.com/moby/moby/api/types/build"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
 	countingRegistryAuthProvider struct {
-		authConfigs map[string]dockerregistry.AuthConfig
+		authConfigs map[string]mobyRegistry.AuthConfig
 		calls       atomic.Int32
 	}
 
@@ -83,7 +83,7 @@ func TestBuildDockerImageOptions_UsesBuildkitAndIncludesAuthConfigs(t *testing.T
 	input, err := prepareDockerBuildInput(req)
 	require.NoError(t, err)
 
-	authConfigs := map[string]dockerregistry.AuthConfig{
+	authConfigs := map[string]mobyRegistry.AuthConfig{
 		"ghcr.io": {
 			Username:      "db-user",
 			Password:      "db-token",
@@ -95,7 +95,7 @@ func TestBuildDockerImageOptions_UsesBuildkitAndIncludesAuthConfigs(t *testing.T
 	require.NoError(t, err)
 	require.NotNil(t, buildOpts.AuthConfigs)
 	assert.Equal(t, authConfigs, buildOpts.AuthConfigs)
-	assert.Equal(t, dockerbuild.BuilderBuildKit, buildOpts.Version)
+	assert.Equal(t, mobyBuild.BuilderBuildKit, buildOpts.Version)
 	require.Len(t, buildOpts.Platforms, 1)
 	assert.Equal(t, "linux", buildOpts.Platforms[0].OS)
 	assert.Equal(t, "amd64", buildOpts.Platforms[0].Architecture)
@@ -111,7 +111,7 @@ func TestBuildDockerImageOptions_EmptyAuthConfigsBecomesNil(t *testing.T) {
 	input, err := prepareDockerBuildInput(req)
 	require.NoError(t, err)
 
-	buildOpts, err := buildDockerImageOptions(req, input, "Dockerfile", map[string]dockerregistry.AuthConfig{})
+	buildOpts, err := buildDockerImageOptions(req, input, "Dockerfile", map[string]mobyRegistry.AuthConfig{})
 	require.NoError(t, err)
 	assert.Nil(t, buildOpts.AuthConfigs)
 }
@@ -126,7 +126,7 @@ func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 		{name: "anonymous"},
 		{
 			name: "saved registry credentials",
-			registryProvider: fakeRegistryAuthProvider{authConfigs: map[string]dockerregistry.AuthConfig{
+			registryProvider: fakeRegistryAuthProvider{authConfigs: map[string]mobyRegistry.AuthConfig{
 				"registry.example.com": {
 					Username:      "db-user",
 					Password:      "db-token",
@@ -148,7 +148,7 @@ func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 			defer cancelManager()
 
 			sessionIDCh := make(chan string, 1)
-			credentialsCh := make(chan *sessionauth.CredentialsResponse, 1)
+			credentialsCh := make(chan *auth.CredentialsResponse, 1)
 			serverErrCh := make(chan error, 2)
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
@@ -174,7 +174,7 @@ func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 						return
 					}
 
-					credentials, credentialsErr := sessionauth.NewAuthClient(caller.Conn()).Credentials(lookupCtx, &sessionauth.CredentialsRequest{
+					credentials, credentialsErr := auth.NewAuthClient(caller.Conn()).Credentials(lookupCtx, &auth.CredentialsRequest{
 						Host: "registry.example.com",
 					})
 					if credentialsErr != nil {
@@ -192,9 +192,9 @@ func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 			}))
 			server.Start()
 
-			dockerClient, err := dockerclient.New(
-				dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-				dockerclient.WithAPIVersion("1.54"),
+			dockerClient, err := mobyClient.New(
+				mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+				mobyClient.WithAPIVersion("1.54"),
 			)
 			require.NoError(t, err)
 			defer func() { _ = dockerClient.Close() }()
@@ -205,7 +205,7 @@ func TestPerformDockerBuild_KeepsSessionActiveForRegistryAuth(t *testing.T) {
 				t.Context(),
 				dockerClient,
 				strings.NewReader("build context"),
-				dockerclient.ImageBuildOptions{Version: dockerbuild.BuilderBuildKit},
+				mobyClient.ImageBuildOptions{Version: mobyBuild.BuilderBuildKit},
 				&progress,
 			)
 			require.NoError(t, err)
@@ -272,9 +272,9 @@ func TestPerformDockerBuild_ClosesSessionOnBuildError(t *testing.T) {
 	}))
 	server.Start()
 
-	dockerClient, err := dockerclient.New(
-		dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-		dockerclient.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
@@ -284,7 +284,7 @@ func TestPerformDockerBuild_ClosesSessionOnBuildError(t *testing.T) {
 		t.Context(),
 		dockerClient,
 		strings.NewReader("build context"),
-		dockerclient.ImageBuildOptions{Version: dockerbuild.BuilderBuildKit},
+		mobyClient.ImageBuildOptions{Version: mobyBuild.BuilderBuildKit},
 		io.Discard,
 	)
 	require.ErrorContains(t, err, "build failed")
@@ -320,9 +320,9 @@ func TestPerformDockerBuild_SucceedsWhenBuildFinishesBeforeSessionDial(t *testin
 	}))
 	server.Start()
 
-	dockerClient, err := dockerclient.New(
-		dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-		dockerclient.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
@@ -332,7 +332,7 @@ func TestPerformDockerBuild_SucceedsWhenBuildFinishesBeforeSessionDial(t *testin
 		t.Context(),
 		dockerClient,
 		strings.NewReader("build context"),
-		dockerclient.ImageBuildOptions{Version: dockerbuild.BuilderBuildKit},
+		mobyClient.ImageBuildOptions{Version: mobyBuild.BuilderBuildKit},
 		io.Discard,
 	)
 	require.NoError(t, err)
@@ -472,12 +472,12 @@ func TestParseUlimits(t *testing.T) {
 	testCases := []struct {
 		name    string
 		values  map[string]string
-		want    []*dockercontainer.Ulimit
+		want    []*mobyContainer.Ulimit
 		wantErr bool
 	}{
-		{name: "soft and hard", values: map[string]string{"nofile": "1024:2048"}, want: []*dockercontainer.Ulimit{{Name: "nofile", Soft: 1024, Hard: 2048}}},
-		{name: "single value sets soft and hard", values: map[string]string{"nofile": "4096"}, want: []*dockercontainer.Ulimit{{Name: "nofile", Soft: 4096, Hard: 4096}}},
-		{name: "sorted by name", values: map[string]string{"nproc": "10", "nofile": "20"}, want: []*dockercontainer.Ulimit{{Name: "nofile", Soft: 20, Hard: 20}, {Name: "nproc", Soft: 10, Hard: 10}}},
+		{name: "soft and hard", values: map[string]string{"nofile": "1024:2048"}, want: []*mobyContainer.Ulimit{{Name: "nofile", Soft: 1024, Hard: 2048}}},
+		{name: "single value sets soft and hard", values: map[string]string{"nofile": "4096"}, want: []*mobyContainer.Ulimit{{Name: "nofile", Soft: 4096, Hard: 4096}}},
+		{name: "sorted by name", values: map[string]string{"nproc": "10", "nofile": "20"}, want: []*mobyContainer.Ulimit{{Name: "nofile", Soft: 20, Hard: 20}, {Name: "nproc", Soft: 10, Hard: 10}}},
 		{name: "empty map", values: map[string]string{}, want: nil},
 		{name: "soft above hard", values: map[string]string{"nofile": "2048:1024"}, wantErr: true},
 		{name: "unknown name", values: map[string]string{"bogus": "1"}, wantErr: true},
@@ -528,7 +528,7 @@ func TestBuildDockerImageOptions_NormalizesPlatformArchitecture(t *testing.T) {
 	assert.Equal(t, "amd64", buildOpts.Platforms[0].Architecture)
 }
 
-func (c *countingRegistryAuthProvider) GetAllRegistryAuthConfigs(_ context.Context) (map[string]dockerregistry.AuthConfig, error) {
+func (c *countingRegistryAuthProvider) GetAllRegistryAuthConfigs(_ context.Context) (map[string]mobyRegistry.AuthConfig, error) {
 	c.calls.Add(1)
 	return c.authConfigs, nil
 }
@@ -549,14 +549,14 @@ func TestPushDockerImages_LoadsRegistryAuthOnce(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	dockerClient, err := dockerclient.New(
-		dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-		dockerclient.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
 
-	provider := &countingRegistryAuthProvider{authConfigs: map[string]dockerregistry.AuthConfig{
+	provider := &countingRegistryAuthProvider{authConfigs: map[string]mobyRegistry.AuthConfig{
 		"registry.example.com": {
 			Username: "user",
 			Password: "token",
@@ -611,9 +611,9 @@ func TestBuildWithDocker_KeepsStagedDockerfileWhenDockerignoreMatchesPattern(t *
 	}))
 	server.Start()
 
-	dockerClient, err := dockerclient.New(
-		dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-		dockerclient.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
@@ -638,7 +638,7 @@ func TestBuildWithDocker_KeepsStagedDockerfileWhenDockerignoreMatchesPattern(t *
 }
 
 func TestLookupRegistryAuth_NormalizesURLKeys(t *testing.T) {
-	authConfigs := map[string]dockerregistry.AuthConfig{
+	authConfigs := map[string]mobyRegistry.AuthConfig{
 		"https://index.docker.io/v1/": {Username: "hub-user", Password: "hub-password"},
 		"https://GHCR.IO/":            {Username: "gh-user", Password: "gh-token"},
 	}
@@ -673,9 +673,9 @@ func TestPushDockerImages_FallsBackToDockerConfig(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	dockerClient, err := dockerclient.New(
-		dockerclient.WithHost("tcp://"+server.Listener.Addr().String()),
-		dockerclient.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()

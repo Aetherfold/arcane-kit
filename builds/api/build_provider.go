@@ -8,17 +8,17 @@ import (
 	"time"
 
 	"github.com/containerd/platforms"
-	depotbuild "github.com/depot/depot-go/build"
-	depotmachine "github.com/depot/depot-go/machine"
-	cliv1 "github.com/depot/depot-go/proto/depot/cli/v1"
-	"github.com/moby/buildkit/client"
+	depotBuild "github.com/depot/depot-go/build"
+	depotMachine "github.com/depot/depot-go/machine"
+	"github.com/depot/depot-go/proto/depot/cli/v1"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 
 	"kit.getarcane.app"
 )
 
 type (
 	buildSession struct {
-		Client *client.Client
+		Client *mobyBuildkitClient.Client
 		Close  func(buildErr error) error
 	}
 )
@@ -33,12 +33,12 @@ func (b *Service) newDepotSession(ctx context.Context, req BuildRequest) (*build
 		return nil, &DepotProjectCredentialsRequiredError{}
 	}
 
-	build, err := depotbuild.NewBuild(ctx, &cliv1.CreateBuildRequest{ProjectId: projectID}, token)
+	build, err := depotBuild.NewBuild(ctx, &cliv1.CreateBuildRequest{ProjectId: projectID}, token)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize Depot build: %w", err)
 	}
 
-	machine, err := depotmachine.Acquire(ctx, build.ID, build.Token, selectDepotArch(req.Platforms))
+	machine, err := depotMachine.Acquire(ctx, build.ID, build.Token, selectDepotArch(req.Platforms))
 	if err != nil {
 		finishDepotBuild(ctx, build, err)
 		return nil, fmt.Errorf("failed to acquire Depot BuildKit machine: %w", err)
@@ -63,14 +63,14 @@ func (b *Service) newDepotSession(ctx context.Context, req BuildRequest) (*build
 	}, nil
 }
 
-func finishDepotBuild(ctx context.Context, build depotbuild.Build, buildErr error) {
+func finishDepotBuild(ctx context.Context, build depotBuild.Build, buildErr error) {
 	if ctx.Err() == nil {
 		build.Finish(buildErr)
 		return
 	}
 	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), depotFinishTimeout)
 	defer cancel()
-	detached, err := depotbuild.FromExistingBuild(finishCtx, build.ID, build.Token)
+	detached, err := depotBuild.FromExistingBuild(finishCtx, build.ID, build.Token)
 	if err != nil {
 		return
 	}

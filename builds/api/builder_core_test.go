@@ -14,40 +14,40 @@ import (
 	"strings"
 	"testing"
 
-	configtypes "github.com/docker/cli/cli/config/types"
+	"github.com/docker/cli/cli/config/types"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	buildkit "github.com/moby/buildkit/client"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session/auth/authprovider"
-	dockerregistry "github.com/moby/moby/api/types/registry"
-	moby "github.com/moby/moby/client"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
 	fakeRegistryAuthProvider struct {
-		authConfigs map[string]dockerregistry.AuthConfig
+		authConfigs map[string]mobyRegistry.AuthConfig
 		err         error
 	}
 
 	testSettingsProvider struct{}
 )
 
-func (f fakeRegistryAuthProvider) GetAllRegistryAuthConfigs(_ context.Context) (map[string]dockerregistry.AuthConfig, error) {
+func (f fakeRegistryAuthProvider) GetAllRegistryAuthConfigs(_ context.Context) (map[string]mobyRegistry.AuthConfig, error) {
 	return f.authConfigs, f.err
 }
 
 func TestBuildkitAuthConfigProvider_UsesRegistryAuthProviderForHost(t *testing.T) {
-	registryCfg := dockerregistry.AuthConfig{
+	registryCfg := mobyRegistry.AuthConfig{
 		Username:      "db-user",
 		Password:      "db-token",
 		ServerAddress: "ghcr.io",
 	}
 
 	provider := buildkitAuthConfigProvider(
-		func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (configtypes.AuthConfig, error) {
-			return configtypes.AuthConfig{Username: "default"}, nil
+		func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (types.AuthConfig, error) {
+			return types.AuthConfig{Username: "default"}, nil
 		},
-		fakeRegistryAuthProvider{authConfigs: map[string]dockerregistry.AuthConfig{"ghcr.io": registryCfg}},
+		fakeRegistryAuthProvider{authConfigs: map[string]mobyRegistry.AuthConfig{"ghcr.io": registryCfg}},
 		nil,
 	)
 
@@ -60,12 +60,12 @@ func TestBuildkitAuthConfigProvider_UsesRegistryAuthProviderForHost(t *testing.T
 
 func TestBuildkitAuthConfigProvider_FallsBackToDefaultProvider(t *testing.T) {
 	defaultCalled := false
-	defaultCfg := configtypes.AuthConfig{Username: "default-user", Password: "default-token", ServerAddress: "docker.io"}
+	defaultCfg := types.AuthConfig{Username: "default-user", Password: "default-token", ServerAddress: "docker.io"}
 
 	t.Run("registry provider error", func(t *testing.T) {
 		defaultCalled = false
 		provider := buildkitAuthConfigProvider(
-			func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (configtypes.AuthConfig, error) {
+			func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (types.AuthConfig, error) {
 				defaultCalled = true
 				return defaultCfg, nil
 			},
@@ -82,11 +82,11 @@ func TestBuildkitAuthConfigProvider_FallsBackToDefaultProvider(t *testing.T) {
 	t.Run("registry provider missing host", func(t *testing.T) {
 		defaultCalled = false
 		provider := buildkitAuthConfigProvider(
-			func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (configtypes.AuthConfig, error) {
+			func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (types.AuthConfig, error) {
 				defaultCalled = true
 				return defaultCfg, nil
 			},
-			fakeRegistryAuthProvider{authConfigs: map[string]dockerregistry.AuthConfig{"ghcr.io": {Username: "db-user"}}},
+			fakeRegistryAuthProvider{authConfigs: map[string]mobyRegistry.AuthConfig{"ghcr.io": {Username: "db-user"}}},
 			nil,
 		)
 
@@ -161,9 +161,9 @@ func TestBuildImage_DropsBlankPlatforms(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	dockerClient, err := moby.New(
-		moby.WithHost("tcp://"+server.Listener.Addr().String()),
-		moby.WithAPIVersion("1.54"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+server.Listener.Addr().String()),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()
@@ -189,7 +189,7 @@ func TestBuildWithBuildkitSession_WaitsForProgressStreamOnSolveError(t *testing.
 	t.Setenv("DOCKER_CONFIG", t.TempDir())
 	contextDir := createBuildkitTestContext(t)
 
-	bk, err := buildkit.New(t.Context(), "", buildkit.WithContextDialer(func(context.Context, string) (net.Conn, error) {
+	bk, err := mobyBuildkitClient.New(t.Context(), "", mobyBuildkitClient.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return nil, errors.New("dial failed")
 	}))
 	require.NoError(t, err)
@@ -225,15 +225,15 @@ func TestBuildWithBuildkitSession_WaitsForProgressStreamOnSolveError(t *testing.
 
 func TestBuildkitAuthConfigProvider_CachesRegistryAuthLookup(t *testing.T) {
 	counting := &countingRegistryAuthProvider{
-		authConfigs: map[string]dockerregistry.AuthConfig{
+		authConfigs: map[string]mobyRegistry.AuthConfig{
 			"ghcr.io":              {Username: "gh-user", Password: "gh-token"},
 			"registry.example.com": {Username: "ex-user", Password: "ex-token"},
 		},
 	}
 
 	provider := buildkitAuthConfigProvider(
-		func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (configtypes.AuthConfig, error) {
-			return configtypes.AuthConfig{}, nil
+		func(_ context.Context, _ string, _ []string, _ authprovider.ExpireCachedAuthCheck) (types.AuthConfig, error) {
+			return types.AuthConfig{}, nil
 		},
 		counting,
 		slog.New(slog.DiscardHandler),

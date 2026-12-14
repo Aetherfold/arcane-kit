@@ -2,15 +2,15 @@ package api
 
 import (
 	"context"
-	json "encoding/json/v2"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"sync"
 
-	controlapi "github.com/moby/buildkit/api/services/control"
-	buildkit "github.com/moby/buildkit/client"
-	"github.com/moby/buildkit/util/progress/progressui"
-	dockerbuild "github.com/moby/moby/api/types/build"
+	mobyBuildkitControl "github.com/moby/buildkit/api/services/control"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
+	mobyBuildkitProgressUI "github.com/moby/buildkit/util/progress/progressui"
+	mobyBuild "github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/api/types/jsonstream"
 	"github.com/moby/moby/client/pkg/jsonmessage"
 )
@@ -37,14 +37,14 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 //
 // ch is bidirectional because progressui's Display.UpdateFrom requires a
 // bidirectional channel; this function only receives from it.
-func streamSolveStatus(ctx context.Context, ch chan *buildkit.SolveStatus, w io.Writer) error {
+func streamSolveStatus(ctx context.Context, ch chan *mobyBuildkitClient.SolveStatus, w io.Writer) error {
 	defer func() {
 		for range ch {
 			// Drain so Solve is never blocked on the status channel after early exit.
 		}
 	}()
 
-	display, err := progressui.NewDisplay(w, progressui.PlainMode)
+	display, err := mobyBuildkitProgressUI.NewDisplay(w, mobyBuildkitProgressUI.PlainMode)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func renderDockerBuildStream(ctx context.Context, reader io.Reader, w io.Writer)
 	// to w concurrently; serialize so callers can pass any plain writer.
 	w = &syncWriter{w: w}
 
-	statusCh := make(chan *buildkit.SolveStatus, 16)
+	statusCh := make(chan *mobyBuildkitClient.SolveStatus, 16)
 	displayDone := make(chan error, 1)
 	go func() {
 		displayDone <- streamSolveStatus(ctx, statusCh, w)
@@ -74,7 +74,7 @@ func renderDockerBuildStream(ctx context.Context, reader io.Reader, w io.Writer)
 		}
 		switch msg.ID {
 		case "moby.image.id":
-			var result dockerbuild.Result
+			var result mobyBuild.Result
 			if err := json.Unmarshal(*msg.Aux, &result); err == nil && result.ID != "" {
 				digest = result.ID
 			}
@@ -83,12 +83,12 @@ func renderDockerBuildStream(ctx context.Context, reader io.Reader, w io.Writer)
 			if err := json.Unmarshal(*msg.Aux, &dt); err != nil {
 				return
 			}
-			var resp controlapi.StatusResponse
+			var resp mobyBuildkitControl.StatusResponse
 			if err := resp.UnmarshalVT(dt); err != nil {
 				return
 			}
 			select {
-			case statusCh <- buildkit.NewSolveStatus(&resp):
+			case statusCh <- mobyBuildkitClient.NewSolveStatus(&resp):
 			case <-ctx.Done():
 			}
 		}

@@ -4,8 +4,8 @@ import (
 	"context"
 	"io"
 
-	"github.com/moby/moby/api/types/registry"
-	"github.com/moby/moby/client"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
@@ -57,12 +57,12 @@ type (
 
 	// DockerClientProvider provides Docker clients.
 	DockerClientProvider interface {
-		GetClient(ctx context.Context) (*client.Client, error)
+		GetClient(ctx context.Context) (*mobyClient.Client, error)
 	}
 
 	// RegistryAuthProvider provides registry auth configs for build and push operations.
 	RegistryAuthProvider interface {
-		GetAllRegistryAuthConfigs(ctx context.Context) (map[string]registry.AuthConfig, error)
+		GetAllRegistryAuthConfigs(ctx context.Context) (map[string]mobyRegistry.AuthConfig, error)
 	}
 
 	// Builder builds container images.

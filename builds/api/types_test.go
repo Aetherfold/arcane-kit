@@ -1,7 +1,7 @@
 package api
 
 import (
-	json "encoding/json/v2"
+	"encoding/json/v2"
 	"errors"
 	"testing"
 )

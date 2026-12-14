@@ -13,13 +13,13 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	buildkit "github.com/moby/buildkit/client"
-	moby "github.com/moby/moby/client"
+	mobyBuildkitClient "github.com/moby/buildkit/client"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
 	testDockerClientProvider struct {
-		client *moby.Client
+		client *mobyClient.Client
 	}
 )
 
@@ -145,10 +145,10 @@ func TestBuildSolveOpt_NonLocalLoadKeepsDockerExporter(t *testing.T) {
 	}))
 	httpClient := server.Client()
 
-	client, err := moby.New(
-		moby.WithHost(server.URL),
-		moby.WithHTTPClient(httpClient),
-		moby.WithAPIVersion("1.54"),
+	client, err := mobyClient.New(
+		mobyClient.WithHost(server.URL),
+		mobyClient.WithHTTPClient(httpClient),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 
@@ -184,10 +184,10 @@ func TestBuildSolveOpt_NonLocalLoadSkipsImageLoadWhenNeverExported(t *testing.T)
 	}))
 
 	httpClient := server.Client()
-	client, err := moby.New(
-		moby.WithHost(server.URL),
-		moby.WithHTTPClient(httpClient),
-		moby.WithAPIVersion("1.54"),
+	client, err := mobyClient.New(
+		mobyClient.WithHost(server.URL),
+		mobyClient.WithHTTPClient(httpClient),
+		mobyClient.WithAPIVersion("1.54"),
 	)
 	require.NoError(t, err)
 
@@ -212,7 +212,7 @@ func createBuildkitTestContext(t *testing.T) string {
 	return contextDir
 }
 
-func (p testDockerClientProvider) GetClient(context.Context) (*moby.Client, error) {
+func (p testDockerClientProvider) GetClient(context.Context) (*mobyClient.Client, error) {
 	return p.client, nil
 }
 
@@ -220,23 +220,23 @@ func TestParseBuildkitCacheEntries(t *testing.T) {
 	testCases := []struct {
 		name    string
 		values  []string
-		want    []buildkit.CacheOptionsEntry
+		want    []mobyBuildkitClient.CacheOptionsEntry
 		wantErr bool
 	}{
 		{
 			name:   "plain ref shorthand",
 			values: []string{"ghcr.io/getarcaneapp/cache:main"},
-			want:   []buildkit.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "ghcr.io/getarcaneapp/cache:main"}}},
+			want:   []mobyBuildkitClient.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "ghcr.io/getarcaneapp/cache:main"}}},
 		},
 		{
 			name:   "quoted field keeps its comma",
 			values: []string{`type=registry,ref=foo,"mode=max,compression=zstd"`},
-			want:   []buildkit.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "foo", "mode": "max,compression=zstd"}}},
+			want:   []mobyBuildkitClient.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "foo", "mode": "max,compression=zstd"}}},
 		},
 		{
 			name:   "type defaults to registry",
 			values: []string{"ref=foo,mode=max"},
-			want:   []buildkit.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "foo", "mode": "max"}}},
+			want:   []mobyBuildkitClient.CacheOptionsEntry{{Type: "registry", Attrs: map[string]string{"ref": "foo", "mode": "max"}}},
 		},
 		{
 			name:   "blank values are skipped",
