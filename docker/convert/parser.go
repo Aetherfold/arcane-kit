@@ -9,7 +9,6 @@ import (
 	"github.com/mattn/go-shellwords"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/docker/convert/types"
 )
 
 var (
@@ -92,10 +91,10 @@ var (
 	}
 )
 
-func Parse(input string) ([]types.RunCommand, error) {
+func Parse(input string) ([]RunCommand, error) {
 	normalized := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(input, "\r\n", "\n"), "\\\n", " "))
 	if normalized == "" {
-		return nil, types.NewParseError("docker command must be a non-empty string")
+		return nil, NewParseError("docker command must be a non-empty string")
 	}
 
 	// Parse tokenizes input line by line. A line that
@@ -117,14 +116,14 @@ func Parse(input string) ([]types.RunCommand, error) {
 		statements = append(statements, parsed...)
 	}
 	if pendingErr != nil {
-		return nil, types.NewParseError("parse command tokens: %v", pendingErr)
+		return nil, NewParseError("parse command tokens: %v", pendingErr)
 	}
 
-	commands := make([]types.RunCommand, 0, len(statements))
+	commands := make([]RunCommand, 0, len(statements))
 	for _, statement := range statements {
 		tokens, ok := trimCommandPrefix(statement)
 		if !ok {
-			return nil, types.NewParseError("expected docker or podman run/create command")
+			return nil, NewParseError("expected docker or podman run/create command")
 		}
 
 		cmd, parseErr := parseRunTokens(tokens)
@@ -135,7 +134,7 @@ func Parse(input string) ([]types.RunCommand, error) {
 	}
 
 	if len(commands) == 0 {
-		return nil, types.NewParseError("no docker commands found")
+		return nil, NewParseError("no docker commands found")
 	}
 
 	return commands, nil
@@ -188,10 +187,10 @@ func trimCommandPrefix(tokens []string) ([]string, bool) {
 	}
 }
 
-func parseRunTokens(tokens []string) (types.RunCommand, error) {
+func parseRunTokens(tokens []string) (RunCommand, error) {
 	var image, name, entrypoint string
 	var command []string
-	var flags []types.Flag
+	var flags []Flag
 	for i := 0; i < len(tokens); i++ {
 		token := tokens[i]
 		if token == "--" {
@@ -208,13 +207,13 @@ func parseRunTokens(tokens []string) (types.RunCommand, error) {
 				return !ok
 			}) {
 				for _, r := range token[1:] {
-					flags = append(flags, types.Flag{Name: boolFlags["-"+string(r)], Value: "true"})
+					flags = append(flags, Flag{Name: boolFlags["-"+string(r)], Value: "true"})
 				}
 				continue
 			}
 			flag, value, consumed, err := parseFlag(token, tokens, i)
 			if err != nil {
-				return types.RunCommand{Name: name, Entrypoint: entrypoint, Flags: flags}, err
+				return RunCommand{Name: name, Entrypoint: entrypoint, Flags: flags}, err
 			}
 			if flag != "" {
 				if flag == "name" {
@@ -223,7 +222,7 @@ func parseRunTokens(tokens []string) (types.RunCommand, error) {
 				if flag == "entrypoint" {
 					entrypoint = value
 				}
-				flags = append(flags, types.Flag{Name: flag, Value: value})
+				flags = append(flags, Flag{Name: flag, Value: value})
 			}
 			i += consumed
 			continue
@@ -234,13 +233,13 @@ func parseRunTokens(tokens []string) (types.RunCommand, error) {
 		break
 	}
 
-	return types.RunCommand{
+	return RunCommand{
 		Image:      image,
 		Name:       name,
 		Command:    command,
 		Entrypoint: entrypoint,
 		Flags:      flags,
-	}, kit.Ternary(image == "", types.NewParseError("no Docker image specified in command"), nil)
+	}, kit.Ternary(image == "", NewParseError("no Docker image specified in command"), nil)
 }
 
 func parseFlag(token string, tokens []string, index int) (string, string, int, error) {
@@ -252,7 +251,7 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 			}
 			enabled, err := strconv.ParseBool(value)
 			if err != nil {
-				return "", "", 0, types.NewParseError("invalid boolean %q for %s flag", value, name)
+				return "", "", 0, NewParseError("invalid boolean %q for %s flag", value, name)
 			}
 			return kit.Ternary(enabled, mapped, ""), "true", 0, nil
 		}
@@ -261,13 +260,13 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 				return mapped, value, 0, nil
 			}
 			if index+1 >= len(tokens) {
-				return "", "", 0, types.NewParseError("missing value for %s flag", name)
+				return "", "", 0, NewParseError("missing value for %s flag", name)
 			}
 			return mapped, tokens[index+1], 1, nil
 		}
 		if !hasValue && slices.Contains(unsupportedValueFlags, name) {
 			if index+1 >= len(tokens) {
-				return "", "", 0, types.NewParseError("missing value for %s flag", name)
+				return "", "", 0, NewParseError("missing value for %s flag", name)
 			}
 			return "ignored", token + "=" + tokens[index+1], 1, nil
 		}
@@ -281,7 +280,7 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 	}
 	if mapped, ok := valueFlags[token]; ok {
 		if index+1 >= len(tokens) {
-			return "", "", 0, types.NewParseError("missing value for %s flag", token)
+			return "", "", 0, NewParseError("missing value for %s flag", token)
 		}
 		return mapped, tokens[index+1], 1, nil
 	}
@@ -290,7 +289,7 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 	}
 	if slices.Contains(unsupportedValueFlags, token) {
 		if index+1 >= len(tokens) {
-			return "", "", 0, types.NewParseError("missing value for %s flag", token)
+			return "", "", 0, NewParseError("missing value for %s flag", token)
 		}
 		return "ignored", token + " " + tokens[index+1], 1, nil
 	}

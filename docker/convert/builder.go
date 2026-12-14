@@ -16,21 +16,20 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/docker/convert/types"
 )
 
 var serviceNameSanitizer = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
 
-func Build(commands []types.RunCommand, opts types.Options) (*types.Document, error) {
-	services := make(map[string]types.Service)
+func Build(commands []RunCommand, opts Options) (*Document, error) {
+	services := make(map[string]Service)
 	networks := make(map[string]map[string]any)
 	volumes := make(map[string]map[string]any)
 	var order []string
-	var warnings []types.Warning
+	var warnings []Warning
 
 	var existing map[string]any
 	if err := yaml.Unmarshal(opts.ExistingComposeYAML, &existing); err != nil {
-		return nil, types.NewConversionError("parse existing compose YAML: %v", err)
+		return nil, NewConversionError("parse existing compose YAML: %v", err)
 	}
 	if existingServices, ok := existing["services"].(map[string]any); ok {
 		for _, name := range slices.Sorted(maps.Keys(existingServices)) {
@@ -70,7 +69,7 @@ func Build(commands []types.RunCommand, opts types.Options) (*types.Document, er
 		return key == "services" || key == "networks" || key == "volumes"
 	})
 
-	return &types.Document{
+	return &Document{
 		Services:     services,
 		ServiceOrder: order,
 		Networks:     networks,
@@ -80,13 +79,13 @@ func Build(commands []types.RunCommand, opts types.Options) (*types.Document, er
 	}, nil
 }
 
-func mapService(cmd types.RunCommand, networks, volumes map[string]map[string]any) (types.Service, []types.Warning, error) {
-	service := types.Service{"image": cmd.Image}
+func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Service, []Warning, error) {
+	service := Service{"image": cmd.Image}
 	if cmd.Name != "" {
 		service["container_name"] = cmd.Name
 	}
 
-	var warnings []types.Warning
+	var warnings []Warning
 	endpoint := map[string]any{}
 	for _, flag := range cmd.Flags {
 		switch flag.Name {
@@ -139,7 +138,7 @@ func mapService(cmd types.RunCommand, networks, volumes map[string]map[string]an
 		case "ulimits":
 			ulimit, err := units.ParseUlimit(flag.Value)
 			if err != nil {
-				return nil, nil, types.NewConversionError("invalid ulimit %q: %v", flag.Value, err)
+				return nil, nil, NewConversionError("invalid ulimit %q: %v", flag.Value, err)
 			}
 			ensureNestedMap(service, "ulimits")[ulimit.Name] = map[string]any{"soft": ulimit.Soft, "hard": ulimit.Hard}
 		case "logging.driver":
@@ -147,7 +146,7 @@ func mapService(cmd types.RunCommand, networks, volumes map[string]map[string]an
 		case "logging.options":
 			key, value, ok := strings.Cut(flag.Value, "=")
 			if !ok {
-				return nil, nil, types.NewConversionError("invalid log option %q", flag.Value)
+				return nil, nil, NewConversionError("invalid log option %q", flag.Value)
 			}
 			ensureNestedMap(service, "logging", "options")[key] = value
 		case "interactive":
@@ -166,9 +165,9 @@ func mapService(cmd types.RunCommand, networks, volumes map[string]map[string]an
 			appendSlice(service, "gpus", any(request))
 		case "detach", "name":
 		case "ignored":
-			warnings = append(warnings, types.Warning{Message: "ignored unsupported Docker flag " + flag.Value})
+			warnings = append(warnings, Warning{Message: "ignored unsupported Docker flag " + flag.Value})
 		default:
-			warnings = append(warnings, types.Warning{Message: "ignored Docker flag without a compose mapping: " + flag.Name})
+			warnings = append(warnings, Warning{Message: "ignored Docker flag without a compose mapping: " + flag.Name})
 		}
 	}
 
@@ -182,13 +181,13 @@ func mapService(cmd types.RunCommand, networks, volumes map[string]map[string]an
 }
 
 // applyServiceEndpoint attaches --ip/--network-alias settings to the first user-defined network.
-func applyServiceEndpoint(service types.Service, endpoint map[string]any) []types.Warning {
+func applyServiceEndpoint(service Service, endpoint map[string]any) []Warning {
 	if len(endpoint) == 0 {
 		return nil
 	}
 	names, _ := service["networks"].([]string)
 	if len(names) == 0 {
-		return []types.Warning{{Message: "ignored --ip/--network-alias without a user-defined --network"}}
+		return []Warning{{Message: "ignored --ip/--network-alias without a user-defined --network"}}
 	}
 	networkMap := make(map[string]any, len(names))
 	for _, network := range names {
@@ -204,7 +203,7 @@ func appendSlice[T any](target map[string]any, key string, value T) {
 	target[key] = append(values, value)
 }
 
-func appendString(service types.Service, key, value string) {
+func appendString(service Service, key, value string) {
 	if value == "" {
 		return
 	}
@@ -233,16 +232,16 @@ func ensureNestedMap(parent map[string]any, keys ...string) map[string]any {
 
 // mountVolume converts a docker run --mount value into a compose long-syntax
 // volume mapping.
-func mountVolume(value string) (map[string]any, []types.Warning, error) {
+func mountVolume(value string) (map[string]any, []Warning, error) {
 	volume := map[string]any{"type": "volume"}
-	var warnings []types.Warning
+	var warnings []Warning
 	enabled := func(key, raw string, hasValue bool) (bool, error) {
 		if !hasValue {
 			return true, nil
 		}
 		parsed, err := strconv.ParseBool(raw)
 		if err != nil {
-			return false, types.NewConversionError("invalid boolean %q for mount option %s", raw, key)
+			return false, NewConversionError("invalid boolean %q for mount option %s", raw, key)
 		}
 		return parsed, nil
 	}
@@ -279,15 +278,15 @@ func mountVolume(value string) (map[string]any, []types.Warning, error) {
 		case "tmpfs-mode":
 			mode, err := strconv.ParseUint(val, 8, 32)
 			if err != nil {
-				return nil, nil, types.NewConversionError("invalid tmpfs-mode %q: %v", val, err)
+				return nil, nil, NewConversionError("invalid tmpfs-mode %q: %v", val, err)
 			}
 			ensureNestedMap(volume, "tmpfs")["mode"] = int64(mode)
 		default:
-			warnings = append(warnings, types.Warning{Message: "ignored unsupported mount option " + key})
+			warnings = append(warnings, Warning{Message: "ignored unsupported mount option " + key})
 		}
 	}
 	if target, _ := volume["target"].(string); target == "" {
-		return nil, nil, types.NewConversionError("mount %q has no target", value)
+		return nil, nil, NewConversionError("mount %q has no target", value)
 	}
 	return volume, warnings, nil
 }
@@ -297,7 +296,7 @@ func mountVolume(value string) (map[string]any, []types.Warning, error) {
 func gpuRequest(value string) (map[string]any, error) {
 	fields, err := csv.NewReader(strings.NewReader(value)).Read()
 	if err != nil {
-		return nil, types.NewConversionError("invalid gpus %q: %v", value, err)
+		return nil, NewConversionError("invalid gpus %q: %v", value, err)
 	}
 	request := map[string]any{"capabilities": []string{"gpu"}}
 	for _, field := range fields {
@@ -311,7 +310,7 @@ func gpuRequest(value string) (map[string]any, error) {
 			}
 			parsed, parseErr := strconv.ParseInt(count, 10, 64)
 			if parseErr != nil {
-				return nil, types.NewConversionError("invalid gpu count %q", count)
+				return nil, NewConversionError("invalid gpu count %q", count)
 			}
 			request["count"] = parsed
 		case key == "device":
@@ -321,11 +320,11 @@ func gpuRequest(value string) (map[string]any, error) {
 		case key == "capabilities":
 			request["capabilities"] = strings.Split(val, ",")
 		default:
-			return nil, types.NewConversionError("unsupported gpus option %q", key)
+			return nil, NewConversionError("unsupported gpus option %q", key)
 		}
 	}
 	if request["count"] != nil && request["device_ids"] != nil {
-		return nil, types.NewConversionError("gpus %q sets both count and device", value)
+		return nil, NewConversionError("gpus %q sets both count and device", value)
 	}
 	return request, nil
 }
@@ -333,7 +332,7 @@ func gpuRequest(value string) (map[string]any, error) {
 func registerVolume(volumes map[string]map[string]any, value string) error {
 	volume, err := format.ParseVolume(value)
 	if err != nil {
-		return types.NewConversionError("invalid volume %q: %v", value, err)
+		return NewConversionError("invalid volume %q: %v", value, err)
 	}
 	if volume.Type != composeTypes.VolumeTypeVolume || volume.Source == "" || strings.Contains(volume.Source, "$") {
 		return nil

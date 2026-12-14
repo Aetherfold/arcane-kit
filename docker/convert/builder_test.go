@@ -12,15 +12,14 @@ import (
 	composeTypes "github.com/compose-spec/compose-go/v2/types"
 
 	"kit.getarcane.app/docker/convert"
-	converttypes "kit.getarcane.app/docker/convert/types"
 )
 
-func buildWithFlag(t *testing.T, name, value string) (*converttypes.Document, error) {
+func buildWithFlag(t *testing.T, name, value string) (*convert.Document, error) {
 	t.Helper()
-	return convert.Build([]converttypes.RunCommand{{
+	return convert.Build([]convert.RunCommand{{
 		Image: "alpine",
-		Flags: []converttypes.Flag{{Name: name, Value: value}},
-	}}, converttypes.Options{})
+		Flags: []convert.Flag{{Name: name, Value: value}},
+	}}, convert.Options{})
 }
 
 func TestBuildRegistersOnlyNamedVolumes(t *testing.T) {
@@ -51,7 +50,7 @@ func TestBuildRegistersOnlyNamedVolumes(t *testing.T) {
 	}
 
 	for _, invalid := range []string{"data:/a:ro:extra", "data::/a"} {
-		if _, err := buildWithFlag(t, "volumes", invalid); !errors.Is(err, converttypes.ErrConversion) {
+		if _, err := buildWithFlag(t, "volumes", invalid); !errors.Is(err, convert.ErrConversion) {
 			t.Fatalf("Build(%q) error = %v, want ErrConversion", invalid, err)
 		}
 	}
@@ -73,7 +72,7 @@ func TestBuildParsesUlimits(t *testing.T) {
 		t.Run(tt.value, func(t *testing.T) {
 			doc, err := buildWithFlag(t, "ulimits", tt.value)
 			if tt.wantErr {
-				if !errors.Is(err, converttypes.ErrConversion) {
+				if !errors.Is(err, convert.ErrConversion) {
 					t.Fatalf("Build error = %v, want ErrConversion", err)
 				}
 				return
@@ -91,7 +90,7 @@ func TestBuildParsesUlimits(t *testing.T) {
 }
 
 func TestConvertKeepsCommandArgumentsVerbatim(t *testing.T) {
-	result, err := convert.Convert(`docker run --name app alpine awk -F'|' '{print "id=" $1}'`, converttypes.Options{})
+	result, err := convert.Convert(`docker run --name app alpine awk -F'|' '{print "id=" $1}'`, convert.Options{})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}
@@ -103,7 +102,7 @@ func TestConvertKeepsCommandArgumentsVerbatim(t *testing.T) {
 }
 
 func TestConvertMapsHostnameAndNetworkEndpoint(t *testing.T) {
-	result, err := convert.Convert("docker run -h web --network backend --ip 10.0.0.5 --network-alias api --network-alias svc --rm nginx", converttypes.Options{})
+	result, err := convert.Convert("docker run -h web --network backend --ip 10.0.0.5 --network-alias api --network-alias svc --rm nginx", convert.Options{})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}
@@ -116,7 +115,7 @@ func TestConvertMapsHostnameAndNetworkEndpoint(t *testing.T) {
 	if backend == nil || backend.Ipv4Address != "10.0.0.5" || !slices.Equal(backend.Aliases, []string{"api", "svc"}) {
 		t.Fatalf("backend network = %+v", backend)
 	}
-	if !slices.ContainsFunc(result.Warnings, func(w converttypes.Warning) bool { return strings.Contains(w.Message, "rm") }) {
+	if !slices.ContainsFunc(result.Warnings, func(w convert.Warning) bool { return strings.Contains(w.Message, "rm") }) {
 		t.Fatalf("warnings = %+v, want one for --rm", result.Warnings)
 	}
 }
@@ -132,7 +131,7 @@ func TestBuildWarnsOnEndpointWithoutNetwork(t *testing.T) {
 }
 
 func TestConvertStopTimeoutBecomesDuration(t *testing.T) {
-	result, err := convert.Convert("docker run --stop-timeout 10 nginx", converttypes.Options{})
+	result, err := convert.Convert("docker run --stop-timeout 10 nginx", convert.Options{})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}
@@ -144,7 +143,7 @@ func TestConvertStopTimeoutBecomesDuration(t *testing.T) {
 func TestConvertMountsUseLongSyntax(t *testing.T) {
 	result, err := convert.Convert("docker run --mount type=bind,source=/a,target=/b,readonly "+
 		"--mount source=data,target=/data,volume-nocopy --mount type=tmpfs,target=/tmp,tmpfs-size=64m,tmpfs-mode=1770 "+
-		"-v cache:/cache nginx", converttypes.Options{})
+		"-v cache:/cache nginx", convert.Options{})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}
@@ -180,7 +179,7 @@ func TestConvertGpusBecomeDeviceRequests(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.flag, func(t *testing.T) {
-			result, err := convert.Convert("docker run --gpus "+tt.flag+" nginx", converttypes.Options{})
+			result, err := convert.Convert("docker run --gpus "+tt.flag+" nginx", convert.Options{})
 			if err != nil {
 				t.Fatalf("Convert returned error: %v", err)
 			}
@@ -190,7 +189,7 @@ func TestConvertGpusBecomeDeviceRequests(t *testing.T) {
 		})
 	}
 
-	if _, err := convert.Convert("docker run --gpus count=1,device=0 nginx", converttypes.Options{}); !errors.Is(err, converttypes.ErrConversion) {
+	if _, err := convert.Convert("docker run --gpus count=1,device=0 nginx", convert.Options{}); !errors.Is(err, convert.ErrConversion) {
 		t.Fatalf("count with device error = %v, want ErrConversion", err)
 	}
 }

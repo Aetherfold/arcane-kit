@@ -8,10 +8,9 @@ import (
 	composeTypes "github.com/compose-spec/compose-go/v2/types"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/docker/convert/types"
 )
 
-func Convert(input string, opts types.Options) (*types.Result, error) {
+func Convert(input string, opts Options) (*Result, error) {
 	commands, err := Parse(input)
 	if err != nil {
 		return nil, err
@@ -39,13 +38,13 @@ func Convert(input string, opts types.Options) (*types.Result, error) {
 		loaderOpts.SkipConsistencyCheck = true
 	})
 	if err != nil {
-		return nil, types.NewConversionError("validate generated compose: load compose project: %v", err)
+		return nil, NewConversionError("validate generated compose: load compose project: %v", err)
 	}
 
-	services := make([]types.ServiceResult, 0, len(doc.ServiceOrder))
+	services := make([]ServiceResult, 0, len(doc.ServiceOrder))
 	for _, name := range doc.ServiceOrder {
 		image, _ := doc.Services[name]["image"].(string)
-		services = append(services, types.ServiceResult{Name: name, Image: image})
+		services = append(services, ServiceResult{Name: name, Image: image})
 	}
 
 	var envLines []string
@@ -57,7 +56,7 @@ func Convert(input string, opts types.Options) (*types.Result, error) {
 		}
 	}
 
-	return &types.Result{
+	return &Result{
 		YAML:     yamlData,
 		Project:  project,
 		Services: services,

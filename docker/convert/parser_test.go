@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"kit.getarcane.app/docker/convert"
-	converttypes "kit.getarcane.app/docker/convert/types"
 )
 
 // summarizeCommands renders each parsed command as its mapped flags
 // ("name=value") followed by the image and command arguments.
-func summarizeCommands(commands []converttypes.RunCommand) [][]string {
+func summarizeCommands(commands []convert.RunCommand) [][]string {
 	out := make([][]string, 0, len(commands))
 	for _, cmd := range commands {
 		var summary []string
@@ -79,7 +78,7 @@ func TestParseRejectsRedirectionsAndBadQuoting(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			_, err := convert.Parse(input)
-			if !errors.Is(err, converttypes.ErrParse) {
+			if !errors.Is(err, convert.ErrParse) {
 				t.Fatalf("Parse error = %v, want ErrParse", err)
 			}
 		})

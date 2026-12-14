@@ -9,7 +9,6 @@ import (
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker/convert"
-	converttypes "kit.getarcane.app/docker/convert/types"
 )
 
 func TestConvertGoldenCases(t *testing.T) {
@@ -47,7 +46,7 @@ func TestConvertGoldenCases(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := convert.Convert(tt.input, converttypes.Options{})
+			result, err := convert.Convert(tt.input, convert.Options{})
 			if err != nil {
 				t.Fatalf("Convert returned error: %v", err)
 			}
@@ -74,17 +73,17 @@ func TestConvertGoldenCases(t *testing.T) {
 }
 
 func TestConvertRejectsMissingImage(t *testing.T) {
-	_, err := convert.Convert("docker run --name web", converttypes.Options{})
+	_, err := convert.Convert("docker run --name web", convert.Options{})
 	if err == nil {
 		t.Fatal("expected missing image error")
 	}
-	if !errors.Is(err, converttypes.ErrParse) {
+	if !errors.Is(err, convert.ErrParse) {
 		t.Fatalf("error should wrap ErrParse, got %T: %v", err, err)
 	}
 }
 
 func TestConvertDoesNotExecuteShellExpansion(t *testing.T) {
-	result, err := convert.Convert("docker run --name safe -e TOKEN=$(echo leaked) alpine:3.20 sh -c 'echo `whoami`'", converttypes.Options{})
+	result, err := convert.Convert("docker run --name safe -e TOKEN=$(echo leaked) alpine:3.20 sh -c 'echo `whoami`'", convert.Options{})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}
@@ -103,12 +102,12 @@ func TestBuildMergesExistingCompose(t *testing.T) {
 		t.Fatalf("Parse returned error: %v", err)
 	}
 
-	doc, err := convert.Build(commands, converttypes.Options{ExistingComposeYAML: []byte("services:\n  api:\n    image: caddy:2\n")})
+	doc, err := convert.Build(commands, convert.Options{ExistingComposeYAML: []byte("services:\n  api:\n    image: caddy:2\n")})
 	if err != nil {
 		t.Fatalf("Build returned error: %v", err)
 	}
 
-	out, err := convert.Marshal(doc, converttypes.MarshalOptions{})
+	out, err := convert.Marshal(doc, convert.MarshalOptions{})
 	if err != nil {
 		t.Fatalf("Marshal returned error: %v", err)
 	}
@@ -149,7 +148,7 @@ secrets:
 x-common:
   restart: always
 `
-	result, err := convert.Convert("docker run --name web --network backend -v data:/data nginx:alpine", converttypes.Options{ExistingComposeYAML: []byte(existing)})
+	result, err := convert.Convert("docker run --name web --network backend -v data:/data nginx:alpine", convert.Options{ExistingComposeYAML: []byte(existing)})
 	if err != nil {
 		t.Fatalf("Convert returned error: %v", err)
 	}

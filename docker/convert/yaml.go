@@ -11,7 +11,6 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/docker/convert/types"
 )
 
 var serviceKeyOrder = []string{
@@ -55,9 +54,9 @@ var serviceKeyOrder = []string{
 	"expose",
 }
 
-func Marshal(doc *types.Document, opts types.MarshalOptions) ([]byte, error) {
+func Marshal(doc *Document, opts MarshalOptions) ([]byte, error) {
 	if doc == nil {
-		return nil, types.NewConversionError("document cannot be nil")
+		return nil, NewConversionError("document cannot be nil")
 	}
 
 	var services []*yaml.Node
@@ -143,7 +142,7 @@ func anyNode(value any) *yaml.Node {
 			content = append(content, scalarNode(key), anyNode(v[key]))
 		}
 		return new(yaml.Node{Kind: yaml.MappingNode, Content: content})
-	case types.Service:
+	case Service:
 		var content []*yaml.Node
 		for _, key := range orderedKeys(v, serviceKeyOrder) {
 			if isZeroValue(v[key]) {

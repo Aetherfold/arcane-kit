@@ -33,7 +33,7 @@ Using Arcane Docker Convert is a small conversion flow:
 5. Named volumes and external networks are registered when the command references them. `command` and `entrypoint`
    are written as YAML lists, so arguments keep their exact values without shell quoting.
 6. Existing Compose YAML can be merged before converted services are added by passing
-   `types.Options.ExistingComposeYAML`.
+   `convert.Options.ExistingComposeYAML`.
 7. The generated YAML is rendered with stable key ordering, optionally prefixed with conversion warnings, then loaded
    through compose-go to validate that it is a usable Compose project.
 8. The result returns the YAML, compose-go project, converted service summaries, generated `.env` content, and warnings.
@@ -56,13 +56,12 @@ import (
 	"log"
 
 	"kit.getarcane.app/docker/convert"
-	converttypes "kit.getarcane.app/docker/convert/types"
 )
 
 func main() {
 	result, err := convert.Convert(
 		"docker run --name web -p 8080:80 -v data:/data -e FOO=bar nginx:1.27-alpine",
-		converttypes.Options{},
+		convert.Options{},
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -75,19 +74,19 @@ func main() {
 For more control, use the individual stages:
 
 ```go
-commands, err := convert.Parse(input, converttypes.ParseOptions{})
+commands, err := convert.Parse(input)
 if err != nil {
 	return err
 }
 
-doc, err := convert.Build(commands, converttypes.Options{
+doc, err := convert.Build(commands, convert.Options{
 	ExistingComposeYAML: existingComposeYAML,
 })
 if err != nil {
 	return err
 }
 
-yamlData, err := convert.Marshal(doc, converttypes.MarshalOptions{
+yamlData, err := convert.Marshal(doc, convert.MarshalOptions{
 	RenderWarnings: true,
 })
 ```
@@ -110,8 +109,6 @@ only at the start of a word outside quotes.
 ## Package layout
 
 - `convert`: public conversion API, parser, document builder, YAML renderer, and compose-go validation.
-- `types`: stable public DTOs for options, results, parsed commands, warnings, service documents, and typed conversion
-  errors.
 - `testdata`: golden Compose YAML fixtures used by package tests.
 
 ## Development
