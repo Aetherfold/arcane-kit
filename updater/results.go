@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/updater/labels"
@@ -56,7 +56,7 @@ func containerResult(id, name string, status ResourceStatus, message string) Res
 	}
 }
 
-func labelsFromInspect(inspect container.InspectResponse) map[string]string {
+func labelsFromInspect(inspect mobyContainer.InspectResponse) map[string]string {
 	if len(kit.FromPtr(inspect.Config).Labels) == 0 {
 		return nil
 	}
@@ -65,7 +65,7 @@ func labelsFromInspect(inspect container.InspectResponse) map[string]string {
 
 // withConfiguredImage returns inspect configured with the reference recorded in LabelConfiguredImage
 // when the updater ran the container from an image ID, so it keeps receiving updates.
-func withConfiguredImage(inspect container.InspectResponse) container.InspectResponse {
+func withConfiguredImage(inspect mobyContainer.InspectResponse) mobyContainer.InspectResponse {
 	configured, _ := labels.Lookup(kit.FromPtr(inspect.Config).Labels, labels.LabelConfiguredImage)
 	configured = strings.TrimSpace(configured)
 	if !refs.IsImageIDLikeReference(kit.FromPtr(inspect.Config).Image) || configured == "" || refs.IsImageIDLikeReference(configured) {

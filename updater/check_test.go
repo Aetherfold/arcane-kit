@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
 
 	"kit.getarcane.app/updater/labels"
 )
@@ -334,15 +334,15 @@ func TestCheckContainerUpdateNotFoundAndRepoTagFallback(t *testing.T) {
 		case "/containers/missing/json":
 			http.Error(w, `{"message":"No such container: missing"}`, http.StatusNotFound)
 		case "/containers/no-config-image/json":
-			writeDockerJSON(t, w, container.InspectResponse{
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
 				ID:     "no-config-image",
 				Name:   "/no-config-image",
 				Image:  "sha256:local-img",
-				State:  &container.State{Running: true},
-				Config: &container.Config{},
+				State:  &mobyContainer.State{Running: true},
+				Config: &mobyContainer.Config{},
 			})
 		case "/images/sha256:local-img/json":
-			writeDockerJSON(t, w, image.InspectResponse{
+			writeDockerJSON(t, w, mobyImage.InspectResponse{
 				ID:          "sha256:local-img",
 				RepoTags:    []string{"nginx:1.27"},
 				RepoDigests: []string{"nginx@sha256:" + strings.Repeat("a", 64)},

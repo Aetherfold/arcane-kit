@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
 	"github.com/opencontainers/go-digest"
 )
 
@@ -73,12 +73,12 @@ func TestApplyPendingSkipsUnchangedPulledImage(t *testing.T) {
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/nginx:1.27/json":
-			writeDockerJSON(t, w, image.InspectResponse{
+			writeDockerJSON(t, w, mobyImage.InspectResponse{
 				ID:       "sha256:same",
 				RepoTags: []string{"nginx:1.27"},
 			})
 		case "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{})
+			writeDockerJSON(t, w, []mobyContainer.Summary{})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}
@@ -124,23 +124,23 @@ func TestApplyPendingForceBypassesUnchangedPulledImageSkip(t *testing.T) {
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/images/nginx:1.27/json":
-			writeDockerJSON(t, w, image.InspectResponse{
+			writeDockerJSON(t, w, mobyImage.InspectResponse{
 				ID:       "sha256:same",
 				RepoTags: []string{"nginx:1.27"},
 			})
 		case r.Method == http.MethodGet && path == "/images/sha256:same/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:same"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:same"})
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "nginx-id", Names: []string{"/nginx"}, Image: "nginx:1.27", ImageID: "sha256:same", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/nginx-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     "nginx-id",
 				Name:   "/nginx",
 				Image:  "sha256:same",
-				Config: &container.Config{Image: "nginx:1.27"},
+				Config: &mobyContainer.Config{Image: "nginx:1.27"},
 			})
 		case r.Method == http.MethodPost && path == "/containers/create":
 			recreated = true
@@ -201,20 +201,20 @@ func TestApplyPendingUsesRecordDigestBeforeResolver(t *testing.T) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/nginx:1.27/json", "/images/docker.io/library/nginx:1.27/json":
 			if !pulled {
-				writeDockerJSON(t, w, image.InspectResponse{
+				writeDockerJSON(t, w, mobyImage.InspectResponse{
 					ID:          "sha256:old-image",
 					RepoTags:    []string{"nginx:1.27"},
 					RepoDigests: []string{"nginx@" + oldDigest},
 				})
 				return
 			}
-			writeDockerJSON(t, w, image.InspectResponse{
+			writeDockerJSON(t, w, mobyImage.InspectResponse{
 				ID:          "sha256:new-image",
 				RepoTags:    []string{"nginx:1.27"},
 				RepoDigests: []string{"nginx@" + newDigest},
 			})
 		case "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{})
+			writeDockerJSON(t, w, []mobyContainer.Summary{})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}
@@ -267,13 +267,13 @@ func TestApplyPendingReportsUpToDateWhenKnownDigestMatchesAnyLocalRepoDigest(t *
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/nginx:1.27/json", "/images/docker.io/library/nginx:1.27/json":
-			writeDockerJSON(t, w, image.InspectResponse{
+			writeDockerJSON(t, w, mobyImage.InspectResponse{
 				ID:          "sha256:same",
 				RepoTags:    []string{"nginx:1.27"},
 				RepoDigests: []string{"nginx@" + firstDigest, "nginx@" + secondDigest},
 			})
 		case "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{})
+			writeDockerJSON(t, w, []mobyContainer.Summary{})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}
@@ -324,13 +324,13 @@ func TestApplyPendingRestartsStaleContainersWhenImageAlreadyPulled(t *testing.T)
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && (path == "/images/app:1/json" || path == "/images/docker.io/library/app:1/json"):
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app", RepoTags: []string{"app:1"}, RepoDigests: []string{"app@" + latestDigest}})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app", RepoTags: []string{"app:1"}, RepoDigests: []string{"app@" + latestDigest}})
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/app-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{State: &container.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &container.Config{Image: "app:1"}})
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &mobyContainer.Config{Image: "app:1"}})
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/stop"):
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/rename"):
@@ -393,15 +393,15 @@ func TestApplyPendingRestartsStaleContainersWhenImageAlreadyPulledWithNonSHAReco
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && (path == "/images/app:1/json" || path == "/images/docker.io/library/app:1/json"):
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app", RepoTags: []string{"app:1"}, RepoDigests: []string{"app@" + latestDigest}})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app", RepoTags: []string{"app:1"}, RepoDigests: []string{"app@" + latestDigest}})
 		case r.Method == http.MethodGet && path == "/images/sha256:old-app/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:old-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:old-app"})
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/app-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{State: &container.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &container.Config{Image: "app:1"}})
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &mobyContainer.Config{Image: "app:1"}})
 		case r.Method == http.MethodPost && (strings.HasSuffix(path, "/stop") || strings.HasSuffix(path, "/rename") || strings.HasSuffix(path, "/start")):
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodDelete && strings.HasPrefix(path, "/containers/"):
@@ -481,16 +481,16 @@ func TestApplyPendingKeepsPulledRecordWhenRestartFails(t *testing.T) {
 		switch {
 		case r.Method == http.MethodGet && path == "/images/app:1/json":
 			if pulled {
-				writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app"})
+				writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app"})
 				return
 			}
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:old-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:old-app"})
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/app-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{State: &container.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &container.Config{Image: "app:1"}})
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &mobyContainer.Config{Image: "app:1"}})
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/stop"):
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/rename"):
@@ -560,9 +560,9 @@ func TestApplyPendingKeepsRecordOnInspectFailureOrBusyContainer(t *testing.T) {
 					if pulled {
 						id = "sha256:new-app"
 					}
-					writeDockerJSON(t, w, image.InspectResponse{ID: id})
+					writeDockerJSON(t, w, mobyImage.InspectResponse{ID: id})
 				case r.Method == http.MethodGet && path == "/containers/json":
-					writeDockerJSON(t, w, []container.Summary{
+					writeDockerJSON(t, w, []mobyContainer.Summary{
 						{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 					})
 				case r.Method == http.MethodGet && path == "/containers/app-id/json":
@@ -570,12 +570,12 @@ func TestApplyPendingKeepsRecordOnInspectFailureOrBusyContainer(t *testing.T) {
 						http.Error(w, "inspect unavailable", http.StatusInternalServerError)
 						return
 					}
-					writeDockerJSON(t, w, container.InspectResponse{
-						State:  &container.State{Running: true},
+					writeDockerJSON(t, w, mobyContainer.InspectResponse{
+						State:  &mobyContainer.State{Running: true},
 						ID:     "app-id",
 						Name:   "/app",
 						Image:  "sha256:old-app",
-						Config: &container.Config{Image: "app:1"},
+						Config: &mobyContainer.Config{Image: "app:1"},
 					})
 				default:
 					http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)

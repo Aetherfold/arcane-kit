@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/image"
-	"github.com/moby/moby/client"
-	ocidigest "github.com/opencontainers/go-digest"
+	mobyImage "github.com/moby/moby/api/types/image"
+	mobyClient "github.com/moby/moby/client"
+	"github.com/opencontainers/go-digest"
 )
 
 type (
@@ -28,7 +28,7 @@ func (f fakeRemoteResolver) ImageDigest(ctx context.Context, imageRef string) (s
 	return f.digest, nil
 }
 
-func newDockerClientForImageInspect(t *testing.T, imageRef string, repoDigests []string, imageID string) *client.Client {
+func newDockerClientForImageInspect(t *testing.T, imageRef string, repoDigests []string, imageID string) *mobyClient.Client {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,13 +42,13 @@ func newDockerClientForImageInspect(t *testing.T, imageRef string, repoDigests [
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(image.InspectResponse{ID: imageID, RepoDigests: repoDigests}); err != nil {
+		if err := json.NewEncoder(w).Encode(mobyImage.InspectResponse{ID: imageID, RepoDigests: repoDigests}); err != nil {
 			t.Fatalf("encode image inspect response: %v", err)
 		}
 	}))
 	t.Cleanup(server.Close)
 
-	dockerClient, err := client.New(client.WithHost(server.URL), client.WithAPIVersion("1.41"))
+	dockerClient, err := mobyClient.New(mobyClient.WithHost(server.URL), mobyClient.WithAPIVersion("1.41"))
 	if err != nil {
 		t.Fatalf("new docker client: %v", err)
 	}
@@ -56,7 +56,7 @@ func newDockerClientForImageInspect(t *testing.T, imageRef string, repoDigests [
 }
 
 func TestCheckerCheckImageNeedsUpdateSkipsDigestPinnedReference(t *testing.T) {
-	pinnedDigest := ocidigest.FromString("pinned-newt").String()
+	pinnedDigest := digest.FromString("pinned-newt").String()
 	imageRef := "ghcr.io/fosrl/newt@" + pinnedDigest
 
 	got := NewChecker(CheckerConfig{}).CheckImageNeedsUpdate(t.Context(), imageRef)
@@ -79,7 +79,7 @@ func TestCheckerCheckImageNeedsUpdateSkipsDigestPinnedReference(t *testing.T) {
 }
 
 func TestCheckerCheckImageNeedsUpdateMatchesManifestListRepoDigest(t *testing.T) {
-	listDigest := ocidigest.FromString("manifest-list").String()
+	listDigest := digest.FromString("manifest-list").String()
 	resolver := fakeRemoteResolver{digest: listDigest}
 	dockerClient := newDockerClientForImageInspect(t, "docker.io/library/app:1", []string{"docker.io/library/app@" + listDigest}, "sha256:platform-image")
 
@@ -97,8 +97,8 @@ func TestCheckerCheckImageNeedsUpdateMatchesManifestListRepoDigest(t *testing.T)
 }
 
 func TestCheckerCheckImageNeedsUpdateTreatsPlatformDigestMismatchAsUpdate(t *testing.T) {
-	listDigest := ocidigest.FromString("manifest-list").String()
-	platformDigest := ocidigest.FromString("platform-manifest").String()
+	listDigest := digest.FromString("manifest-list").String()
+	platformDigest := digest.FromString("platform-manifest").String()
 	resolver := fakeRemoteResolver{digest: listDigest}
 	dockerClient := newDockerClientForImageInspect(t, "docker.io/library/app:1", []string{"docker.io/library/app@" + platformDigest}, "sha256:platform-image")
 
@@ -113,7 +113,7 @@ func TestCheckerCheckImageNeedsUpdateTreatsPlatformDigestMismatchAsUpdate(t *tes
 }
 
 func TestCheckerCheckImageNeedsUpdateNormalizesRemoteDigest(t *testing.T) {
-	listDigest := ocidigest.FromString("manifest-list").String()
+	listDigest := digest.FromString("manifest-list").String()
 	dockerClient := newDockerClientForImageInspect(t, "docker.io/library/app:1", []string{"docker.io/library/app@" + listDigest}, "sha256:platform-image")
 
 	got := NewChecker(CheckerConfig{
@@ -146,19 +146,19 @@ func TestCheckerGetImageIDsForRefSkipsUnnormalizableRefAndCanceledContext(t *tes
 		if strings.HasSuffix(r.URL.Path, "/images/json") {
 			listCalls++
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode([]image.Summary{{ID: "sha256:dangling", RepoTags: []string{"<none>:<none>"}}})
+			_ = json.NewEncoder(w).Encode([]mobyImage.Summary{{ID: "sha256:dangling", RepoTags: []string{"<none>:<none>"}}})
 			return
 		}
 		http.Error(w, "not found", http.StatusNotFound)
 	}))
 	t.Cleanup(server.Close)
-	dockerClient, err := client.New(client.WithHost(server.URL), client.WithAPIVersion("1.41"))
+	dockerClient, err := mobyClient.New(mobyClient.WithHost(server.URL), mobyClient.WithAPIVersion("1.41"))
 	if err != nil {
 		t.Fatalf("new docker client: %v", err)
 	}
 	checker := NewChecker(CheckerConfig{DockerClient: dockerClient})
 
-	pinnedRef := "app@" + ocidigest.FromString("pinned").String()
+	pinnedRef := "app@" + digest.FromString("pinned").String()
 	ids, err := checker.GetImageIDsForRef(t.Context(), pinnedRef)
 	if err != nil || len(ids) != 0 || listCalls != 0 {
 		t.Fatalf("GetImageIDsForRef(pinned) = (%#v, %v), listCalls = %d, want (nil, nil), 0", ids, err, listCalls)

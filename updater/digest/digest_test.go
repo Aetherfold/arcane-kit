@@ -3,11 +3,11 @@ package digest
 import (
 	"testing"
 
-	ocidigest "github.com/opencontainers/go-digest"
+	"github.com/opencontainers/go-digest"
 )
 
 func TestFromReferenceSuffix(t *testing.T) {
-	want := ocidigest.FromString("arcane-reference").String()
+	want := digest.FromString("arcane-reference").String()
 
 	got, ok := FromReferenceSuffix("docker.io/library/nginx@" + want)
 	if !ok {

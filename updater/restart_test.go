@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
 
 	"kit.getarcane.app/updater/labels"
 )
@@ -27,35 +27,35 @@ func TestRestartContainersUsingOldImagesRestartsDependenciesInWatchtowerOrder(t 
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "db-id", Names: []string{"/db"}, Image: "db:1", ImageID: "sha256:old-db", State: "running"},
 				{ID: "web-id", Names: []string{"/web"}, Image: "web:1", ImageID: "sha256:web", Labels: map[string]string{labels.LabelDependsOn: "db"}, State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/db-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State: &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State: &mobyContainer.State{Running: true},
 				ID:    "db-id",
 				Name:  "/db",
 				Image: "sha256:old-db",
-				Config: &container.Config{
+				Config: &mobyContainer.Config{
 					Image: "db:1",
 				},
 			})
 		case r.Method == http.MethodGet && path == "/containers/web-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State: &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State: &mobyContainer.State{Running: true},
 				ID:    "web-id",
 				Name:  "/web",
 				Image: "sha256:web",
-				Config: &container.Config{
+				Config: &mobyContainer.Config{
 					Image:  "web:1",
 					Labels: map[string]string{labels.LabelDependsOn: "db"},
 				},
 			})
 		case r.Method == http.MethodGet && path == "/images/db:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-db"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-db"})
 		case r.Method == http.MethodGet && path == "/images/web:1/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:web"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:web"})
 		case r.Method == http.MethodPost && strings.HasPrefix(path, "/containers/") && strings.HasSuffix(path, "/stop"):
 			id := strings.TrimSuffix(strings.TrimPrefix(path, "/containers/"), "/stop")
 			operations = append(operations, "stop:"+id)
@@ -116,24 +116,24 @@ func TestRestartContainersUsingOldImagesLogsCycleFallback(t *testing.T) {
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "a-id", Names: []string{"/a"}, Image: "a:1", ImageID: "sha256:old-a", Labels: map[string]string{labels.LabelDependsOn: "b"}, State: "running"},
 				{ID: "b-id", Names: []string{"/b"}, Image: "b:1", ImageID: "sha256:old-b", Labels: map[string]string{labels.LabelDependsOn: "a"}, State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/a-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				ID: "a-id", Name: "/a", Image: "sha256:old-a", State: &container.State{Running: true},
-				Config: &container.Config{Image: "a:1", Labels: map[string]string{labels.LabelDependsOn: "b"}},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				ID: "a-id", Name: "/a", Image: "sha256:old-a", State: &mobyContainer.State{Running: true},
+				Config: &mobyContainer.Config{Image: "a:1", Labels: map[string]string{labels.LabelDependsOn: "b"}},
 			})
 		case r.Method == http.MethodGet && path == "/containers/b-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				ID: "b-id", Name: "/b", Image: "sha256:old-b", State: &container.State{Running: true},
-				Config: &container.Config{Image: "b:1", Labels: map[string]string{labels.LabelDependsOn: "a"}},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				ID: "b-id", Name: "/b", Image: "sha256:old-b", State: &mobyContainer.State{Running: true},
+				Config: &mobyContainer.Config{Image: "b:1", Labels: map[string]string{labels.LabelDependsOn: "a"}},
 			})
 		case r.Method == http.MethodGet && path == "/images/a:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-a"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-a"})
 		case r.Method == http.MethodGet && path == "/images/b:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-b"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-b"})
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/stop"):
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/rename"):
@@ -186,7 +186,7 @@ func TestRestartContainersUsingOldImagesRoutesLegacyArcaneServerThroughSelfUpdat
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{
 					ID:      "arcane-id",
 					Names:   []string{"/arcane"},
@@ -201,12 +201,12 @@ func TestRestartContainersUsingOldImagesRoutesLegacyArcaneServerThroughSelfUpdat
 				},
 			})
 		case r.Method == http.MethodGet && path == "/containers/arcane-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State: &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State: &mobyContainer.State{Running: true},
 				ID:    "arcane-id",
 				Name:  "/arcane",
 				Image: "sha256:old-arcane",
-				Config: &container.Config{
+				Config: &mobyContainer.Config{
 					Image: "ghcr.io/getarcaneapp/arcane:1",
 					Labels: map[string]string{
 						"com.docker.compose.project":   "arcane",
@@ -216,7 +216,7 @@ func TestRestartContainersUsingOldImagesRoutesLegacyArcaneServerThroughSelfUpdat
 				},
 			})
 		case r.Method == http.MethodGet && path == "/images/ghcr.io/getarcaneapp/arcane:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-arcane"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-arcane"})
 		case r.Method == http.MethodPost && strings.Contains(path, "/containers/"):
 			operations = append(operations, r.Method+":"+path)
 			w.WriteHeader(http.StatusNoContent)
@@ -266,30 +266,30 @@ func TestRestartContainersUsingOldImagesSelfContainerIDFiresAfterStandalone(t *t
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 				{ID: "self-id", Names: []string{"/arcane"}, Image: "ghcr.io/getarcaneapp/arcane:1", ImageID: "sha256:old-arcane", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/app-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     "app-id",
 				Name:   "/app",
 				Image:  "sha256:old-app",
-				Config: &container.Config{Image: "app:1"},
+				Config: &mobyContainer.Config{Image: "app:1"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/self-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     "self-id",
 				Name:   "/arcane",
 				Image:  "sha256:old-arcane",
-				Config: &container.Config{Image: "ghcr.io/getarcaneapp/arcane:1"},
+				Config: &mobyContainer.Config{Image: "ghcr.io/getarcaneapp/arcane:1"},
 			})
 		case r.Method == http.MethodGet && path == "/images/app:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app"})
 		case r.Method == http.MethodGet && path == "/images/ghcr.io/getarcaneapp/arcane:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-arcane"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-arcane"})
 		case r.Method == http.MethodPost && strings.HasPrefix(path, "/containers/") && strings.HasSuffix(path, "/stop"):
 			id := strings.TrimSuffix(strings.TrimPrefix(path, "/containers/"), "/stop")
 			operations = append(operations, "stop:"+id)
@@ -361,12 +361,12 @@ func TestRestartContainersUsingOldImagesVerifiesComposeServiceAfterProjectError(
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
 			if strings.Contains(r.URL.RawQuery, "label") {
-				writeDockerJSON(t, w, []container.Summary{
+				writeDockerJSON(t, w, []mobyContainer.Summary{
 					{ID: "web-new", Names: []string{"/web"}, Image: "app:1", ImageID: "sha256:new-app", State: "running"},
 				})
 				return
 			}
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{
 					ID:      "web-old",
 					Names:   []string{"/web"},
@@ -380,12 +380,12 @@ func TestRestartContainersUsingOldImagesVerifiesComposeServiceAfterProjectError(
 				},
 			})
 		case r.Method == http.MethodGet && path == "/containers/web-old/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State: &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State: &mobyContainer.State{Running: true},
 				ID:    "web-old",
 				Name:  "/web",
 				Image: "sha256:old-app",
-				Config: &container.Config{
+				Config: &mobyContainer.Config{
 					Image: "app:1",
 					Labels: map[string]string{
 						"com.docker.compose.project": "app",
@@ -394,7 +394,7 @@ func TestRestartContainersUsingOldImagesVerifiesComposeServiceAfterProjectError(
 				},
 			})
 		case r.Method == http.MethodGet && path == "/images/app:1/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app"})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}
@@ -422,7 +422,7 @@ func (f notifierFunc) Notify(_ context.Context, notification Notification) error
 }
 
 func TestRestartContainersUsingOldImagesImplicitComposeDependencyRestarted(t *testing.T) {
-	summaries := map[string]container.Summary{
+	summaries := map[string]mobyContainer.Summary{
 		"db": {
 			ID:      "db-id",
 			Names:   []string{"/db"},
@@ -445,22 +445,22 @@ func TestRestartContainersUsingOldImagesImplicitComposeDependencyRestarted(t *te
 		filters := r.URL.Query().Get("filters")
 		switch {
 		case path == "/containers/json" && strings.Contains(filters, "com.docker.compose.service=db"):
-			writeDockerJSON(t, w, []container.Summary{{ID: "db-new", ImageID: "sha256:new-db", State: "running"}})
+			writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "db-new", ImageID: "sha256:new-db", State: "running"}})
 		case path == "/containers/json" && strings.Contains(filters, "com.docker.compose.service=web"):
-			writeDockerJSON(t, w, []container.Summary{{ID: "web-new", ImageID: "sha256:web", State: "running"}})
+			writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "web-new", ImageID: "sha256:web", State: "running"}})
 		case path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{summaries["db"], summaries["web"]})
+			writeDockerJSON(t, w, []mobyContainer.Summary{summaries["db"], summaries["web"]})
 		case path == "/containers/db-id/json" || path == "/containers/web-id/json":
 			summary := summaries[strings.TrimSuffix(strings.TrimPrefix(path, "/containers/"), "-id/json")]
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     summary.ID,
 				Name:   summary.Names[0],
 				Image:  summary.ImageID,
-				Config: &container.Config{Image: summary.Image, Labels: summary.Labels},
+				Config: &mobyContainer.Config{Image: summary.Image, Labels: summary.Labels},
 			})
 		case path == "/images/db:1/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-db"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-db"})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}
@@ -495,13 +495,13 @@ func TestRestartContainersUsingOldImagesOperationTimeoutCancelsSlowStop(t *testi
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{ID: "app-id", Names: []string{"/app"}, Image: "app:1", ImageID: "sha256:old-app", State: "running"},
 			})
 		case r.Method == http.MethodGet && path == "/containers/app-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{State: &container.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &container.Config{Image: "app:1"}})
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "app-id", Name: "/app", Image: "sha256:old-app", Config: &mobyContainer.Config{Image: "app:1"}})
 		case r.Method == http.MethodGet && path == "/images/app:2/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app"})
 		case r.Method == http.MethodPost && path == "/containers/app-id/stop":
 			close(stopStarted)
 			<-r.Context().Done()
@@ -533,9 +533,9 @@ func TestRestartContainersExcludesBusyComposeSiblingFromBatch(t *testing.T) {
 		filters := r.URL.Query().Get("filters")
 		switch {
 		case path == "/containers/json" && strings.Contains(filters, "com.docker.compose.service=web"):
-			writeDockerJSON(t, w, []container.Summary{{ID: "web-new", ImageID: "sha256:new-app", State: "running"}})
+			writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "web-new", ImageID: "sha256:new-app", State: "running"}})
 		case path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{
+			writeDockerJSON(t, w, []mobyContainer.Summary{
 				{
 					ID:      "web-id",
 					Names:   []string{"/web"},
@@ -554,23 +554,23 @@ func TestRestartContainersExcludesBusyComposeSiblingFromBatch(t *testing.T) {
 				},
 			})
 		case path == "/containers/web-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     "web-id",
 				Name:   "/web",
 				Image:  "sha256:old-app",
-				Config: &container.Config{Image: "app:1", Labels: map[string]string{"com.docker.compose.project": "app", "com.docker.compose.service": "web"}},
+				Config: &mobyContainer.Config{Image: "app:1", Labels: map[string]string{"com.docker.compose.project": "app", "com.docker.compose.service": "web"}},
 			})
 		case path == "/containers/worker-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:  &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:  &mobyContainer.State{Running: true},
 				ID:     "worker-id",
 				Name:   "/worker",
 				Image:  "sha256:old-app",
-				Config: &container.Config{Image: "app:1", Labels: map[string]string{"com.docker.compose.project": "app", "com.docker.compose.service": "worker"}},
+				Config: &mobyContainer.Config{Image: "app:1", Labels: map[string]string{"com.docker.compose.project": "app", "com.docker.compose.service": "worker"}},
 			})
 		case path == "/images/app:1/json":
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new-app"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new-app"})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		}

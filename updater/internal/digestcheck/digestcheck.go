@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/cache"
@@ -28,14 +28,14 @@ type (
 
 	// CheckerConfig configures a digest Checker.
 	CheckerConfig struct {
-		DockerClient   *client.Client
+		DockerClient   *mobyClient.Client
 		DigestResolver Resolver
 		Logger         *slog.Logger
 	}
 
 	// Checker compares local image digests with remote digests.
 	Checker struct {
-		dockerClient   *client.Client
+		dockerClient   *mobyClient.Client
 		digestResolver Resolver
 		logger         *slog.Logger
 	}
@@ -203,7 +203,7 @@ func (c *Checker) GetImageIDsForRef(ctx context.Context, ref string) ([]string, 
 		return nil, nil
 	}
 
-	imageList, err := c.dockerClient.ImageList(ctx, client.ImageListOptions{})
+	imageList, err := c.dockerClient.ImageList(ctx, mobyClient.ImageListOptions{})
 	if err != nil {
 		return nil, err
 	}

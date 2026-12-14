@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app/updater/internal/compose"
 )
@@ -26,7 +26,7 @@ func TestDockerComposeProjectUpdaterEndsFlagsBeforeServices(t *testing.T) {
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
-		writeDockerJSON(t, w, []container.Summary{{ID: "web", Labels: map[string]string{"com.docker.compose.project": "app"}}})
+		writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "web", Labels: map[string]string{"com.docker.compose.project": "app"}}})
 	})
 
 	updater := NewDockerComposeProjectUpdater(&fakeDockerClientProvider{client: dockerClient})
@@ -57,11 +57,11 @@ func TestDockerComposeProjectUpdaterSelectsCompleteRunningMetadataAndTruncatesEr
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
-		writeDockerJSON(t, w, []container.Summary{
-			{ID: "stale-exited", State: container.StateExited, Labels: map[string]string{"com.docker.compose.project": "app"}},
+		writeDockerJSON(t, w, []mobyContainer.Summary{
+			{ID: "stale-exited", State: mobyContainer.StateExited, Labels: map[string]string{"com.docker.compose.project": "app"}},
 			{
 				ID:    "live-web",
-				State: container.StateRunning,
+				State: mobyContainer.StateRunning,
 				Labels: map[string]string{
 					"com.docker.compose.project":    "app",
 					compose.WorkingDirLabelKey:      workDir,

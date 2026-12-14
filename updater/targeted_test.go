@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app/docker"
 	"kit.getarcane.app/updater/internal/deps"
@@ -26,7 +26,7 @@ type (
 	targetedDocker struct {
 		created    map[string]string
 		inspects   map[string]int
-		containers []container.InspectResponse
+		containers []mobyContainer.InspectResponse
 		mutations  int
 		mu         sync.Mutex
 	}
@@ -56,10 +56,10 @@ type (
 	}
 )
 
-func newTargetedContainer(id, constraint string) container.InspectResponse {
-	return container.InspectResponse{
-		ID: id, Name: "/" + id, Image: "sha256:shared", State: &container.State{Running: true},
-		Config: &container.Config{Image: "app:1.0.0", Labels: map[string]string{labels.LabelUpdateStrategy: "tag", labels.LabelUpdateConstraint: constraint}},
+func newTargetedContainer(id, constraint string) mobyContainer.InspectResponse {
+	return mobyContainer.InspectResponse{
+		ID: id, Name: "/" + id, Image: "sha256:shared", State: &mobyContainer.State{Running: true},
+		Config: &mobyContainer.Config{Image: "app:1.0.0", Labels: map[string]string{labels.LabelUpdateStrategy: "tag", labels.LabelUpdateConstraint: constraint}},
 	}
 }
 
@@ -75,18 +75,18 @@ func (f *targetedDocker) handler(t *testing.T) http.HandlerFunc {
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/json":
-			var summaries []container.Summary
+			var summaries []mobyContainer.Summary
 			for _, cnt := range f.containers {
 				filter := r.URL.Query().Get("filters")
 				service := cnt.Config.Labels[docker.ComposeServiceLabelKey]
 				if filter != "" && (service == "" || !strings.Contains(filter, docker.ComposeServiceLabelKey+"="+service)) {
 					continue
 				}
-				state := container.StateExited
+				state := mobyContainer.StateExited
 				if cnt.State != nil && cnt.State.Running {
-					state = container.StateRunning
+					state = mobyContainer.StateRunning
 				}
-				summaries = append(summaries, container.Summary{ID: cnt.ID, Names: []string{cnt.Name}, Image: cnt.Config.Image, ImageID: cnt.Image, Labels: cnt.Config.Labels, State: state})
+				summaries = append(summaries, mobyContainer.Summary{ID: cnt.ID, Names: []string{cnt.Name}, Image: cnt.Config.Image, ImageID: cnt.Image, Labels: cnt.Config.Labels, State: state})
 			}
 			writeDockerJSON(t, w, summaries)
 		case r.Method == http.MethodGet && strings.HasPrefix(path, "/containers/") && strings.HasSuffix(path, "/json"):
@@ -103,9 +103,9 @@ func (f *targetedDocker) handler(t *testing.T) http.HandlerFunc {
 			http.NotFound(w, r)
 		case r.Method == http.MethodGet && strings.HasPrefix(path, "/images/"):
 			// Every target is already cached and has the exact same image ID as the old tag.
-			writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:shared"})
+			writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:shared"})
 		case r.Method == http.MethodPost && path == "/containers/create":
-			var config container.Config
+			var config mobyContainer.Config
 			if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 				t.Error(err)
 				http.Error(w, "decode", 400)
@@ -136,7 +136,7 @@ func TestApplyPendingTargetedSharedImage(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fixture := &targetedDocker{
-				containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", tt.secondConstraint)},
+				containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", tt.secondConstraint)},
 				created:    map[string]string{},
 			}
 			fixture.containers[1].Config.Image = "docker.io/library/app:1.0.0"
@@ -179,7 +179,7 @@ func TestApplyPendingTargetedInspectsEachContainerOnce(t *testing.T) {
 	other := newTargetedContainer("other", "1.x")
 	other.Config.Image, other.Image = "other:1", "sha256:other"
 	fixture := &targetedDocker{
-		containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x"), other},
+		containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x"), other},
 		created:    map[string]string{},
 		inspects:   map[string]int{},
 	}
@@ -211,19 +211,19 @@ func TestApplyPendingTargetedInspectsEachContainerOnce(t *testing.T) {
 
 func TestApplyPendingTargetedRetainsRejected(t *testing.T) {
 	for _, tt := range []struct {
-		change    func(*container.InspectResponse)
+		change    func(*mobyContainer.InspectResponse)
 		name      string
 		wantPulls int
 		pullError bool
 		skipped   bool
 	}{
-		{name: "disabled", skipped: true, change: func(c *container.InspectResponse) { c.Config.Labels[labels.LabelUpdater] = "false" }},
-		{name: "digest pin", change: func(c *container.InspectResponse) { c.Config.Image = "app@sha256:" + strings.Repeat("a", 64) }},
-		{name: "image ID", change: func(c *container.InspectResponse) { c.Config.Image = "sha256:" + strings.Repeat("a", 64) }},
-		{name: "changed reference", change: func(c *container.InspectResponse) { c.Config.Image = "app:1.1.0" }},
-		{name: "changed constraint", change: func(c *container.InspectResponse) { c.Config.Labels[labels.LabelUpdateConstraint] = "<1.1.0" }},
-		{name: "changed strategy", change: func(c *container.InspectResponse) { c.Config.Labels[labels.LabelUpdateStrategy] = "digest" }},
-		{name: "unsupported compose", change: func(c *container.InspectResponse) {
+		{name: "disabled", skipped: true, change: func(c *mobyContainer.InspectResponse) { c.Config.Labels[labels.LabelUpdater] = "false" }},
+		{name: "digest pin", change: func(c *mobyContainer.InspectResponse) { c.Config.Image = "app@sha256:" + strings.Repeat("a", 64) }},
+		{name: "image ID", change: func(c *mobyContainer.InspectResponse) { c.Config.Image = "sha256:" + strings.Repeat("a", 64) }},
+		{name: "changed reference", change: func(c *mobyContainer.InspectResponse) { c.Config.Image = "app:1.1.0" }},
+		{name: "changed constraint", change: func(c *mobyContainer.InspectResponse) { c.Config.Labels[labels.LabelUpdateConstraint] = "<1.1.0" }},
+		{name: "changed strategy", change: func(c *mobyContainer.InspectResponse) { c.Config.Labels[labels.LabelUpdateStrategy] = "digest" }},
+		{name: "unsupported compose", change: func(c *mobyContainer.InspectResponse) {
 			c.Config.Labels[docker.ComposeProjectLabelKey] = "app"
 			c.Config.Labels[docker.ComposeServiceLabelKey] = "web"
 		}},
@@ -234,7 +234,7 @@ func TestApplyPendingTargetedRetainsRejected(t *testing.T) {
 			if tt.change != nil {
 				tt.change(&cnt)
 			}
-			fixture := &targetedDocker{containers: []container.InspectResponse{cnt}, created: map[string]string{}}
+			fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{cnt}, created: map[string]string{}}
 			dockerClient := newDockerClientForHandler(t, fixture.handler(t))
 			store := NewMemoryPendingStore(targetedPending("one", "1.2.0"))
 			puller := &fakePuller{}
@@ -288,7 +288,7 @@ func TestApplyPendingTargetedComposeGroups(t *testing.T) {
 		{name: "group service changes"}, {name: "conflicting service targets", conflict: true}, {name: "adapter failure retained", fail: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
+			fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
 			for i := range fixture.containers {
 				fixture.containers[i].Config.Labels[docker.ComposeProjectLabelKey] = "app"
 				fixture.containers[i].Config.Labels[docker.ComposeServiceLabelKey] = fixture.containers[i].ID
@@ -332,7 +332,7 @@ func TestApplyPendingTargetedComposeGroups(t *testing.T) {
 }
 
 func TestApplyPendingTargetedScopedClearing(t *testing.T) {
-	fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "<1.1.0")}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "<1.1.0")}, created: map[string]string{}}
 	// One record is already applied. Its successful verification must not clear
 	// the rejected record for a different container using the same image ID.
 	fixture.containers[0].Config.Image = "app:1.2.0"
@@ -371,7 +371,7 @@ func (p selectiveTargetPuller) PullImage(_ context.Context, ref string, _ io.Wri
 }
 
 func TestApplyPendingTargetedFailedComposeDependencyRetained(t *testing.T) {
-	fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
 	for i := range fixture.containers {
 		fixture.containers[i].Config.Labels[docker.ComposeProjectLabelKey] = "app"
 		fixture.containers[i].Config.Labels[docker.ComposeServiceLabelKey] = fixture.containers[i].ID
@@ -415,12 +415,16 @@ func TestApplyPendingTargetedFailedComposeDependencyRetained(t *testing.T) {
 // IgnoreSettingsExclusions lets a user-requested batch update a container its settings exclude.
 func TestApplyPendingTargetedIgnoreSettingsExclusionsUpdatesExcluded(t *testing.T) {
 	const name = "settings-excluded"
-	fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer(name, "1.x")}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer(name, "1.x")}, created: map[string]string{}}
 	server := httptest.NewServer(fixture.handler(t))
 	defer server.Close()
-	dockerClient, err := client.New(client.WithHost("tcp://docker-proxy:2375"), client.WithAPIVersion("1.41"), client.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
-	}))
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://docker-proxy:2375"),
+		mobyClient.WithAPIVersion("1.41"),
+		mobyClient.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+		}),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,12 +461,16 @@ func TestApplyPendingTargetedExcludedContainers(t *testing.T) {
 			if name == "settings-excluded" {
 				settings.excluded = []string{name}
 			}
-			fixture := &targetedDocker{containers: []container.InspectResponse{cnt}, created: map[string]string{}}
+			fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{cnt}, created: map[string]string{}}
 			server := httptest.NewServer(fixture.handler(t))
 			defer server.Close()
-			dockerClient, err := client.New(client.WithHost("tcp://docker-proxy:2375"), client.WithAPIVersion("1.41"), client.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
-			}))
+			dockerClient, err := mobyClient.New(
+				mobyClient.WithHost("tcp://docker-proxy:2375"),
+				mobyClient.WithAPIVersion("1.41"),
+				mobyClient.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
+					return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+				}),
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -492,7 +500,7 @@ func TestApplyPendingTargetedExcludedContainers(t *testing.T) {
 }
 
 func TestApplyPendingTargetedSatisfiedDependencyCleared(t *testing.T) {
-	fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
 	fixture.containers[1].Config.Image = "app:1.3.0"
 	fixture.containers[1].Config.Labels[labels.LabelDependsOn] = "one"
 	dockerClient := newDockerClientForHandler(t, fixture.handler(t))
@@ -526,7 +534,7 @@ func TestApplyPendingAutomaticTagPolicy(t *testing.T) {
 			if strategy != "" {
 				cnt.Config.Labels[labels.LabelUpdateStrategy] = strategy
 			}
-			fixture := &targetedDocker{containers: []container.InspectResponse{cnt}, created: map[string]string{}}
+			fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{cnt}, created: map[string]string{}}
 			dockerClient := newDockerClientForHandler(t, fixture.handler(t))
 			store := NewMemoryPendingStore(targetedPending("one", "1.2.0"))
 			puller := &fakePuller{}
@@ -558,7 +566,7 @@ func (n *cancelOnNotify) Notify(context.Context, Notification) error {
 }
 
 func TestApplyPendingTargetedCancelAfterFirstUnit(t *testing.T) {
-	fixture := &targetedDocker{containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")}, created: map[string]string{}}
 	dockerClient := newDockerClientForHandler(t, fixture.handler(t))
 	store := NewMemoryPendingStore(targetedPending("one", "1.2.0"), targetedPending("two", "1.3.0"))
 	puller := &fakePuller{}
@@ -597,8 +605,8 @@ func TestApplyPendingTargetedCancelAfterFirstUnit(t *testing.T) {
 }
 
 func TestPartitionRestartUnits(t *testing.T) {
-	summary := func(project string) container.Summary {
-		return container.Summary{Labels: map[string]string{docker.ComposeProjectLabelKey: project}}
+	summary := func(project string) mobyContainer.Summary {
+		return mobyContainer.Summary{Labels: map[string]string{docker.ComposeProjectLabelKey: project}}
 	}
 	for _, tt := range []struct {
 		name       string
@@ -673,7 +681,7 @@ func TestApplyPendingTargetedSelfContainerIDExcludedFromComposeAndRunsLast(t *te
 	other := newTargetedContainer("other-id", "1.x")
 
 	fixture := &targetedDocker{
-		containers: []container.InspectResponse{self, sibling, other},
+		containers: []mobyContainer.InspectResponse{self, sibling, other},
 		created:    map[string]string{},
 	}
 	adapter := &targetedComposeAdapter{
@@ -715,12 +723,12 @@ func TestApplyPendingTargetedSelfContainerIDExcludedFromComposeAndRunsLast(t *te
 }
 
 func TestApplyPendingTargetedForceComposeDigestUnchangedSucceeds(t *testing.T) {
-	cnt := container.InspectResponse{
+	cnt := mobyContainer.InspectResponse{
 		ID:    "web-1",
 		Name:  "/web-1",
 		Image: "sha256:shared",
-		State: &container.State{Running: true},
-		Config: &container.Config{
+		State: &mobyContainer.State{Running: true},
+		Config: &mobyContainer.Config{
 			Image: "app:1.0.0",
 			Labels: map[string]string{
 				docker.ComposeProjectLabelKey: "stack",
@@ -728,7 +736,7 @@ func TestApplyPendingTargetedForceComposeDigestUnchangedSucceeds(t *testing.T) {
 			},
 		},
 	}
-	fixture := &targetedDocker{containers: []container.InspectResponse{cnt}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{cnt}, created: map[string]string{}}
 	projectUpdater := &fakeProjectUpdater{projects: map[string]ComposeProject{"stack": {ID: "project-stack"}}}
 	store := NewMemoryPendingStore(ImageUpdateRecord{
 		ID:          "sha256:shared",
@@ -762,7 +770,7 @@ func TestApplyPendingCachesComposeProjectLookupsAcrossServices(t *testing.T) {
 	worker.Config.Labels[docker.ComposeProjectLabelKey] = "stack"
 	worker.Config.Labels[docker.ComposeServiceLabelKey] = "worker"
 
-	fixture := &targetedDocker{containers: []container.InspectResponse{web, worker}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{web, worker}, created: map[string]string{}}
 	adapter := &targetedComposeAdapter{
 		fakeProjectUpdater: fakeProjectUpdater{projects: map[string]ComposeProject{"stack": {ID: "project-stack"}}},
 		fixture:            fixture,
@@ -788,12 +796,12 @@ func TestApplyPendingMixedComposeTagAndImplicitDependent(t *testing.T) {
 	web := newTargetedContainer("web-1", "1.x")
 	web.Config.Labels[docker.ComposeProjectLabelKey] = "stack"
 	web.Config.Labels[docker.ComposeServiceLabelKey] = "web"
-	sidecar := container.InspectResponse{
+	sidecar := mobyContainer.InspectResponse{
 		ID:    "sidecar-1",
 		Name:  "/sidecar-1",
 		Image: "sha256:sidecar-old",
-		State: &container.State{Running: true},
-		Config: &container.Config{
+		State: &mobyContainer.State{Running: true},
+		Config: &mobyContainer.Config{
 			Image: "sidecar:1.0.0",
 			Labels: map[string]string{
 				docker.ComposeProjectLabelKey: "stack",
@@ -803,7 +811,7 @@ func TestApplyPendingMixedComposeTagAndImplicitDependent(t *testing.T) {
 		},
 	}
 
-	fixture := &targetedDocker{containers: []container.InspectResponse{web, sidecar}, created: map[string]string{}}
+	fixture := &targetedDocker{containers: []mobyContainer.InspectResponse{web, sidecar}, created: map[string]string{}}
 	adapter := &targetedComposeAdapter{
 		fakeProjectUpdater: fakeProjectUpdater{projects: map[string]ComposeProject{"stack": {ID: "project-stack"}}},
 		fixture:            fixture,
@@ -834,7 +842,7 @@ func (s *failOnceClearStore) ClearImageUpdateRecord(ctx context.Context, record 
 
 func TestApplyPendingTargetedContinuesClearingAfterClearError(t *testing.T) {
 	fixture := &targetedDocker{
-		containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")},
+		containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), newTargetedContainer("two", "1.x")},
 		created:    map[string]string{},
 	}
 	store := &failOnceClearStore{
@@ -864,7 +872,7 @@ func TestApplyPendingTargetedSkipsInspectingIneligibleImplicitCandidates(t *test
 	disabled := newTargetedContainer("disabled", "1.x")
 	disabled.Config.Labels[labels.LabelUpdater] = "false"
 	fixture := &targetedDocker{
-		containers: []container.InspectResponse{newTargetedContainer("one", "1.x"), disabled},
+		containers: []mobyContainer.InspectResponse{newTargetedContainer("one", "1.x"), disabled},
 		created:    map[string]string{},
 		inspects:   map[string]int{},
 	}

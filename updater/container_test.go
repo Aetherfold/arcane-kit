@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
-	"github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app/updater/labels"
 	"kit.getarcane.app/updater/refs"
@@ -118,12 +118,12 @@ func TestClearPendingRecordKeepsUnscopedRecordWhileSiblingLags(t *testing.T) {
 	record := ImageUpdateRecord{ID: "digest-rec", Repository: "nginx", Tag: "1.27", HasUpdate: true, UpdateType: UpdateTypeDigest}
 	for _, tt := range []struct {
 		name        string
-		siblings    []container.Summary
+		siblings    []mobyContainer.Summary
 		wantCleared bool
 	}{
 		{
 			name: "outdated sibling keeps shared record",
-			siblings: []container.Summary{
+			siblings: []mobyContainer.Summary{
 				{ID: "updated-new", Image: "nginx:1.27", ImageID: "sha256:new", State: "running"},
 				{ID: "sibling-old", Image: "nginx:1.27", ImageID: "sha256:old", State: "running"},
 			},
@@ -131,7 +131,7 @@ func TestClearPendingRecordKeepsUnscopedRecordWhileSiblingLags(t *testing.T) {
 		},
 		{
 			name: "all siblings current clears shared record",
-			siblings: []container.Summary{
+			siblings: []mobyContainer.Summary{
 				{ID: "updated-new", Image: "nginx:1.27", ImageID: "sha256:new", State: "running"},
 				{ID: "sibling-new", Image: "nginx:1.27", ImageID: "sha256:new", State: "running"},
 			},
@@ -142,7 +142,7 @@ func TestClearPendingRecordKeepsUnscopedRecordWhileSiblingLags(t *testing.T) {
 			dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 				switch dockerAPIPath(r.URL.Path) {
 				case "/images/docker.io/library/nginx:1.27/json":
-					writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:new"})
+					writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:new"})
 				case "/containers/json":
 					writeDockerJSON(t, w, tt.siblings)
 				default:
@@ -204,7 +204,7 @@ func TestUpdateStandaloneContainerRollsBackAndRemovesDanglingCreateOnStartFailur
 			operations = append(operations, "remove:new-id")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && path == "/containers/create":
-			var body container.Config
+			var body mobyContainer.Config
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Fatalf("decode create body: %v", err)
 			}
@@ -228,8 +228,8 @@ func TestUpdateStandaloneContainerRollsBackAndRemovesDanglingCreateOnStartFailur
 	})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{State: &container.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &container.Config{
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &mobyContainer.Config{
 			Image: "app:1",
 			Labels: map[string]string{
 				"org.opencontainers.image.version":  "v2.6.0-next.30",
@@ -326,13 +326,13 @@ func TestUpdateStandaloneContainerRestoresBackupAfterCallerCancel(t *testing.T) 
 	service := newServiceForTest(t, Config{DockerClientProvider: &fakeDockerClientProvider{client: dockerClient}})
 
 	err := service.updateComposeOrStandalone(ctx,
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{
-			State:  &container.State{Running: true},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{
+			State:  &mobyContainer.State{Running: true},
 			ID:     "old-id",
 			Name:   "/app",
 			Image:  "sha256:old-image",
-			Config: &container.Config{Image: "app:1"},
+			Config: &mobyContainer.Config{Image: "app:1"},
 		},
 		"app:2",
 	)
@@ -406,14 +406,14 @@ func TestUpdateStandaloneContainerRemovesCreatedContainerWhenExtraNetworkConnect
 	})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{
-			State:  &container.State{Running: true},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{
+			State:  &mobyContainer.State{Running: true},
 			ID:     "old-id",
 			Name:   "/app",
 			Image:  "sha256:old-image",
-			Config: &container.Config{Image: "app:1"},
-			NetworkSettings: &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+			Config: &mobyContainer.Config{Image: "app:1"},
+			NetworkSettings: &mobyContainer.NetworkSettings{Networks: map[string]*mobyNetwork.EndpointSettings{
 				"primary":   {},
 				"secondary": {},
 			}},
@@ -461,11 +461,11 @@ func TestUpdateStandaloneContainerTreatsAmbiguousStartErrorAsSuccessWhenInspectR
 			closeHTTPConnection(t, w)
 		case r.Method == http.MethodGet && path == "/containers/new-id/json":
 			operations = append(operations, "inspect:new-id")
-			writeDockerJSON(t, w, container.InspectResponse{
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
 				ID:    "new-id",
 				Name:  "/app",
 				Image: "sha256:new-image",
-				State: &container.State{Running: true, Status: container.StateRunning},
+				State: &mobyContainer.State{Running: true, Status: mobyContainer.StateRunning},
 			})
 		case r.Method == http.MethodDelete && path == "/containers/new-id":
 			operations = append(operations, "remove:new-id")
@@ -479,8 +479,8 @@ func TestUpdateStandaloneContainerTreatsAmbiguousStartErrorAsSuccessWhenInspectR
 	})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{State: &container.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &container.Config{Image: "app:1"}},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &mobyContainer.Config{Image: "app:1"}},
 		"app:2",
 	)
 	if err != nil {
@@ -522,11 +522,11 @@ func TestUpdateStandaloneContainerRollsBackAmbiguousStartErrorWhenInspectNotRunn
 			closeHTTPConnection(t, w)
 		case r.Method == http.MethodGet && path == "/containers/new-id/json":
 			operations = append(operations, "inspect:new-id")
-			writeDockerJSON(t, w, container.InspectResponse{
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
 				ID:    "new-id",
 				Name:  "/app",
 				Image: "sha256:new-image",
-				State: &container.State{Running: false, Status: container.StateExited},
+				State: &mobyContainer.State{Running: false, Status: mobyContainer.StateExited},
 			})
 		case r.Method == http.MethodPost && path == "/containers/old-id/start":
 			operations = append(operations, "start:old-id")
@@ -540,8 +540,8 @@ func TestUpdateStandaloneContainerRollsBackAmbiguousStartErrorWhenInspectNotRunn
 	})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{State: &container.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &container.Config{Image: "app:1"}},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{State: &mobyContainer.State{Running: true}, ID: "old-id", Name: "/app", Image: "sha256:old-image", Config: &mobyContainer.Config{Image: "app:1"}},
 		"app:2",
 	)
 
@@ -566,10 +566,10 @@ func TestServiceFallsBackToStandaloneWhenComposeProjectUnresolved(t *testing.T) 
 		DockerClientProvider: &fakeDockerClientProvider{err: errors.New("no docker in test")},
 		ProjectUpdater:       projectUpdater,
 	})
-	err := service.updateComposeOrStandalone(t.Context(), container.Summary{
+	err := service.updateComposeOrStandalone(t.Context(), mobyContainer.Summary{
 		ID: "container-1",
-	}, container.InspectResponse{
-		Config: &container.Config{Image: "nginx:latest", Labels: map[string]string{
+	}, mobyContainer.InspectResponse{
+		Config: &mobyContainer.Config{Image: "nginx:latest", Labels: map[string]string{
 			"com.docker.compose.project": "app",
 			"com.docker.compose.service": "web",
 		}},
@@ -599,7 +599,7 @@ func TestUpdateComposeServiceVerifiesOldImageReplaced(t *testing.T) {
 				case "/images/app:1/json":
 					writeDockerJSON(t, w, map[string]any{"Id": tt.pulledID})
 				case "/containers/json":
-					writeDockerJSON(t, w, []container.Summary{{ID: "web-new", ImageID: tt.runningID, State: container.StateRunning}})
+					writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "web-new", ImageID: tt.runningID, State: mobyContainer.StateRunning}})
 				default:
 					http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 				}
@@ -610,10 +610,10 @@ func TestUpdateComposeServiceVerifiesOldImageReplaced(t *testing.T) {
 				ProjectUpdater:       projectUpdater,
 			})
 
-			err := service.updateComposeOrStandalone(t.Context(), container.Summary{ID: "web-old"}, container.InspectResponse{
+			err := service.updateComposeOrStandalone(t.Context(), mobyContainer.Summary{ID: "web-old"}, mobyContainer.InspectResponse{
 				ID:    "web-old",
 				Image: "sha256:old",
-				Config: &container.Config{
+				Config: &mobyContainer.Config{
 					Image:  "app:1",
 					Labels: map[string]string{"com.docker.compose.project": "app", "com.docker.compose.service": "web"},
 				},
@@ -695,12 +695,12 @@ func (d *tagSelectionDocker) handler(t *testing.T) http.HandlerFunc {
 		}
 		switch {
 		case path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{{ID: containerID, Names: []string{"/" + containerName}, Image: d.current, ImageID: "same", Labels: d.values}})
+			writeDockerJSON(t, w, []mobyContainer.Summary{{ID: containerID, Names: []string{"/" + containerName}, Image: d.current, ImageID: "same", Labels: d.values}})
 		case path == "/containers/"+containerID+"/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State: &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State: &mobyContainer.State{Running: true},
 				ID:    containerID, Name: "/" + containerName, Image: "same",
-				Config: &container.Config{Image: d.current, Labels: d.values}, HostConfig: &container.HostConfig{},
+				Config: &mobyContainer.Config{Image: d.current, Labels: d.values}, HostConfig: &mobyContainer.HostConfig{},
 			})
 		case strings.HasPrefix(path, "/images/") && d.compareFails:
 			http.Error(w, "inspect failed", http.StatusInternalServerError)
@@ -711,7 +711,7 @@ func (d *tagSelectionDocker) handler(t *testing.T) http.HandlerFunc {
 		case path == "/version":
 			writeDockerJSON(t, w, map[string]string{"ApiVersion": "1.41"})
 		case path == "/containers/create":
-			var config container.Config
+			var config mobyContainer.Config
 			if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 				t.Error(err)
 			}
@@ -802,7 +802,7 @@ func assertTagSelectionUpdated(t *testing.T, scenario tagSelectionScenario, resu
 
 func TestUpdateStandaloneContainerRollbackFromImageIDRecordsConfiguredImage(t *testing.T) {
 	oldImageID := "sha256:" + strings.Repeat("a", 64)
-	var created []container.Config
+	var created []mobyContainer.Config
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		path := dockerAPIPath(r.URL.Path)
 		switch {
@@ -817,7 +817,7 @@ func TestUpdateStandaloneContainerRollbackFromImageIDRecordsConfiguredImage(t *t
 		case r.Method == http.MethodPost && path == "/containers/old-id/wait":
 			writeDockerJSON(t, w, map[string]any{"StatusCode": 0})
 		case r.Method == http.MethodPost && path == "/containers/create":
-			var body container.Config
+			var body mobyContainer.Config
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode create body: %v", err)
 			}
@@ -836,14 +836,14 @@ func TestUpdateStandaloneContainerRollbackFromImageIDRecordsConfiguredImage(t *t
 	service := newServiceForTest(t, Config{DockerClientProvider: &fakeDockerClientProvider{client: dockerClient}})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{
-			State:      &container.State{Running: true},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{
+			State:      &mobyContainer.State{Running: true},
 			ID:         "old-id",
 			Name:       "/app",
 			Image:      oldImageID,
-			Config:     &container.Config{Image: "app:1", Labels: map[string]string{"com.example.custom": "keep"}},
-			HostConfig: &container.HostConfig{AutoRemove: true},
+			Config:     &mobyContainer.Config{Image: "app:1", Labels: map[string]string{"com.example.custom": "keep"}},
+			HostConfig: &mobyContainer.HostConfig{AutoRemove: true},
 		},
 		"app:2",
 	)
@@ -869,20 +869,20 @@ func TestContainerRunFromImageIDWithConfiguredImageKeepsUpdating(t *testing.T) {
 		labels.LabelUpdateStrategy:  "digest",
 		labels.LabelConfiguredImage: "app:1.0.0",
 	}
-	var created []container.Config
+	var created []mobyContainer.Config
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		path := dockerAPIPath(r.URL.Path)
 		switch {
 		case path == "/containers/json":
-			writeDockerJSON(t, w, []container.Summary{{ID: "app", Names: []string{"/web"}, Image: oldImageID, ImageID: oldImageID, Labels: containerLabels}})
+			writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "app", Names: []string{"/web"}, Image: oldImageID, ImageID: oldImageID, Labels: containerLabels}})
 		case path == "/containers/app/json":
-			writeDockerJSON(t, w, container.InspectResponse{
-				State:      &container.State{Running: true},
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
+				State:      &mobyContainer.State{Running: true},
 				ID:         "app",
 				Name:       "/web",
 				Image:      oldImageID,
-				Config:     &container.Config{Image: oldImageID, Labels: containerLabels},
-				HostConfig: &container.HostConfig{AutoRemove: true},
+				Config:     &mobyContainer.Config{Image: oldImageID, Labels: containerLabels},
+				HostConfig: &mobyContainer.HostConfig{AutoRemove: true},
 			})
 		case path == "/images/"+oldImageID+"/json":
 			writeDockerJSON(t, w, map[string]any{"Id": oldImageID, "RepoDigests": []string{"app@sha256:" + strings.Repeat("d", 64)}, "Config": map[string]any{}})
@@ -895,7 +895,7 @@ func TestContainerRunFromImageIDWithConfiguredImageKeepsUpdating(t *testing.T) {
 		case path == "/containers/app/wait":
 			writeDockerJSON(t, w, map[string]any{"StatusCode": 0})
 		case path == "/containers/create":
-			var body container.Config
+			var body mobyContainer.Config
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode create body: %v", err)
 			}
@@ -970,13 +970,13 @@ func TestUpdateStandaloneContainerIgnoresEventRecorderError(t *testing.T) {
 	})
 
 	err := service.updateComposeOrStandalone(t.Context(),
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{
-			State:  &container.State{Running: true},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{
+			State:  &mobyContainer.State{Running: true},
 			ID:     "old-id",
 			Name:   "/app",
 			Image:  "sha256:old-img",
-			Config: &container.Config{Image: "app:1"},
+			Config: &mobyContainer.Config{Image: "app:1"},
 		},
 		"app:2",
 	)
@@ -1048,8 +1048,8 @@ func TestStopAndRenameRestartsContainerOnRenameFailureAndSurvivesCancel(t *testi
 	})
 
 	_, err := service.stopAndRenameStandaloneContainer(ctx, dockerClient,
-		container.Summary{ID: "old-id", Names: []string{"/app"}},
-		container.InspectResponse{ID: "old-id", Name: "/app", State: &container.State{Running: true}},
+		mobyContainer.Summary{ID: "old-id", Names: []string{"/app"}},
+		mobyContainer.InspectResponse{ID: "old-id", Name: "/app", State: &mobyContainer.State{Running: true}},
 	)
 	if err == nil || !strings.Contains(err.Error(), "rollback succeeded") {
 		t.Fatalf("stopAndRenameStandaloneContainer() error = %v, want rename error with rollback succeeded", err)
@@ -1061,12 +1061,12 @@ func TestUpdateContainerSkipsDockerSocketProxy(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/containers/proxy-id/json":
-			writeDockerJSON(t, w, container.InspectResponse{
+			writeDockerJSON(t, w, mobyContainer.InspectResponse{
 				ID:     "proxy-id",
 				Name:   "/docker-socket-proxy",
 				Image:  "sha256:proxy-old",
-				State:  &container.State{Running: true},
-				Config: &container.Config{Image: "tecnativa/docker-socket-proxy:latest"},
+				State:  &mobyContainer.State{Running: true},
+				Config: &mobyContainer.Config{Image: "tecnativa/docker-socket-proxy:latest"},
 			})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -1075,10 +1075,10 @@ func TestUpdateContainerSkipsDockerSocketProxy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	dockerClient, err := client.New(
-		client.WithHost("tcp://docker-socket-proxy:2375"),
-		client.WithAPIVersion("1.41"),
-		client.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://docker-socket-proxy:2375"),
+		mobyClient.WithAPIVersion("1.41"),
+		mobyClient.WithDialContext(func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
 		}),
 	)

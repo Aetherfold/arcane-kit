@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 	"github.com/opencontainers/go-digest"
 )
 
@@ -57,7 +57,7 @@ func TestDefaultDockerClientProviderCachesAndRecreatesAfterPingFailure(t *testin
 	}))
 	defer server.Close()
 
-	provider := NewDockerClientProvider(client.WithHost(server.URL), client.WithAPIVersion("1.41"))
+	provider := NewDockerClientProvider(mobyClient.WithHost(server.URL), mobyClient.WithAPIVersion("1.41"))
 	first, err := provider.DockerClient(t.Context())
 	if err != nil {
 		t.Fatalf("first DockerClient() error = %v", err)
@@ -105,7 +105,7 @@ func TestDockerClientPreservesCachedClientOnCanceledContext(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	provider := NewDockerClientProvider(client.WithHost(server.URL), client.WithAPIVersion("1.41"))
+	provider := NewDockerClientProvider(mobyClient.WithHost(server.URL), mobyClient.WithAPIVersion("1.41"))
 	t.Cleanup(func() { _ = provider.Close() })
 
 	first, err := provider.DockerClient(t.Context())

@@ -3,7 +3,7 @@ package match
 import (
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app/updater/refs"
 )
@@ -12,13 +12,13 @@ func TestResolveContainerImageMatchUsesInspectConfigImage(t *testing.T) {
 	updatedNorm := map[string]string{
 		refs.NormalizeImageUpdateRef("nginx:1.27"): "nginx:1.28",
 	}
-	cnt := container.Summary{
+	cnt := mobyContainer.Summary{
 		ID:      "container-1",
 		Image:   "sha256:old",
 		ImageID: "sha256:old",
 	}
-	inspect := &container.InspectResponse{
-		Config: &container.Config{Image: "nginx:1.27"},
+	inspect := &mobyContainer.InspectResponse{
+		Config: &mobyContainer.Config{Image: "nginx:1.27"},
 	}
 
 	gotRef, gotMatch := ResolveContainerImageMatch(cnt, inspect, nil, updatedNorm)

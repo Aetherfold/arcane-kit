@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	cerrdefs "github.com/containerd/errdefs"
+	"github.com/containerd/errdefs"
 	"github.com/containerd/platforms"
-	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
-	"github.com/moby/moby/api/types/mount"
-	"github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	"github.com/moby/docker-image-spec/specs-go/v1"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
+	mobyMount "github.com/moby/moby/api/types/mount"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
@@ -43,7 +43,7 @@ func (s *Service) UpdateContainer(ctx context.Context, containerID string, opts 
 		return nil, err
 	}
 	containerLabels := labelsFromInspect(inspect)
-	target := container.Summary{
+	target := mobyContainer.Summary{
 		ID:      cmp.Or(inspect.ID, strings.TrimSpace(containerID)),
 		Names:   kit.Ternary(inspect.Name != "", []string{inspect.Name}, nil),
 		Image:   kit.FromPtr(inspect.Config).Image,
@@ -153,7 +153,7 @@ func (s *Service) UpdateContainer(ctx context.Context, containerID string, opts 
 // clearPendingRecord clears the stored records an applied update satisfied, matching NewImageRef so a
 // re-pulled old tag leaves its tag update pending. Unscoped digest records stay pending while another
 // running container still uses an outdated image for that ref.
-func (s *Service) clearPendingRecord(ctx context.Context, dockerClient *client.Client, containerID, imageRef string) {
+func (s *Service) clearPendingRecord(ctx context.Context, dockerClient *mobyClient.Client, containerID, imageRef string) {
 	normalized := refs.NormalizeImageUpdateRef(imageRef)
 	if normalized == "" {
 		return
@@ -190,12 +190,12 @@ func (s *Service) clearPendingRecord(ctx context.Context, dockerClient *client.C
 	}
 }
 
-func (s *Service) hasOutdatedSiblingForRef(ctx context.Context, dockerClient *client.Client, updatedID, normalizedRef string) bool {
+func (s *Service) hasOutdatedSiblingForRef(ctx context.Context, dockerClient *mobyClient.Client, updatedID, normalizedRef string) bool {
 	pulledImg, err := dockerClient.ImageInspect(ctx, normalizedRef)
 	if err != nil {
 		return true
 	}
-	listed, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: false})
+	listed, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: false})
 	if err != nil {
 		return true
 	}
@@ -213,22 +213,22 @@ func (s *Service) hasOutdatedSiblingForRef(ctx context.Context, dockerClient *cl
 	return false
 }
 
-func inspectContainerForAction(ctx context.Context, dockerClient *client.Client, containerID string) (container.InspectResponse, error) {
+func inspectContainerForAction(ctx context.Context, dockerClient *mobyClient.Client, containerID string) (mobyContainer.InspectResponse, error) {
 	id := strings.TrimSpace(containerID)
 	if id == "" {
-		return container.InspectResponse{}, fmt.Errorf("%w: %s", ErrContainerNotFound, containerID)
+		return mobyContainer.InspectResponse{}, fmt.Errorf("%w: %s", ErrContainerNotFound, containerID)
 	}
-	inspectResult, err := compat.ContainerInspectWithCompatibility(ctx, dockerClient, id, client.ContainerInspectOptions{})
+	inspectResult, err := compat.ContainerInspectWithCompatibility(ctx, dockerClient, id, mobyClient.ContainerInspectOptions{})
 	if err != nil {
-		if cerrdefs.IsNotFound(err) {
-			return container.InspectResponse{}, fmt.Errorf("%w: %s", ErrContainerNotFound, containerID)
+		if errdefs.IsNotFound(err) {
+			return mobyContainer.InspectResponse{}, fmt.Errorf("%w: %s", ErrContainerNotFound, containerID)
 		}
-		return container.InspectResponse{}, fmt.Errorf("inspect container: %w", err)
+		return mobyContainer.InspectResponse{}, fmt.Errorf("inspect container: %w", err)
 	}
 	return withConfiguredImage(inspectResult.Container), nil
 }
 
-func resolveContainerImageRef(ctx context.Context, dockerClient *client.Client, summaryImage string, inspect container.InspectResponse) (string, *image.InspectResponse) {
+func resolveContainerImageRef(ctx context.Context, dockerClient *mobyClient.Client, summaryImage string, inspect mobyContainer.InspectResponse) (string, *mobyImage.InspectResponse) {
 	configImage := kit.FromPtr(inspect.Config).Image
 	if refs.IsImmutableReference(configImage) {
 		return "", nil
@@ -248,7 +248,7 @@ func resolveContainerImageRef(ctx context.Context, dockerClient *client.Client, 
 
 // updateComposeOrStandalone applies newRef through the container's Compose project when it resolves,
 // and recreates the container standalone otherwise.
-func (s *Service) updateComposeOrStandalone(ctx context.Context, target container.Summary, inspect container.InspectResponse, newRef string) error {
+func (s *Service) updateComposeOrStandalone(ctx context.Context, target mobyContainer.Summary, inspect mobyContainer.InspectResponse, newRef string) error {
 	containerLabels := labelsFromInspect(inspect)
 	if s.isSelfUpdateCandidate(target.ID, containerLabels) {
 		return ErrSelfUpdateContainer
@@ -315,7 +315,7 @@ func (s *Service) updateComposeOrStandalone(ctx context.Context, target containe
 
 // createStartOrRollback recreates the container as newRef, spelled like its configured image, and
 // restores backupID, or recreates it from its old image ID without one, when that fails.
-func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *client.Client, cnt container.Summary, inspect container.InspectResponse, newRef, backupID string) error {
+func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *mobyClient.Client, cnt mobyContainer.Summary, inspect mobyContainer.InspectResponse, newRef, backupID string) error {
 	// The old container is already stopped and renamed; a caller cancel must not strand it there.
 	ctx, cancel := s.detachedCtx(ctx)
 	defer cancel()
@@ -327,9 +327,9 @@ func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *clien
 			return nil
 		}
 		removeCtx, cancelRemove := s.opCtx(ctx)
-		_, removeErr := dockerClient.ContainerRemove(removeCtx, backupID, client.ContainerRemoveOptions{Force: true})
+		_, removeErr := dockerClient.ContainerRemove(removeCtx, backupID, mobyClient.ContainerRemoveOptions{Force: true})
 		cancelRemove()
-		if removeErr != nil && !cerrdefs.IsNotFound(removeErr) {
+		if removeErr != nil && !errdefs.IsNotFound(removeErr) {
 			s.logger.WarnContext(ctx, "failed to remove backup container after update", "containerId", backupID, "containerName", name, "error", removeErr)
 			return nil
 		}
@@ -341,11 +341,11 @@ func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *clien
 	if backupID != "" {
 		restoreCtx, cancelRestore := s.opCtx(ctx)
 		defer cancelRestore()
-		if _, renameErr := dockerClient.ContainerRename(restoreCtx, backupID, client.ContainerRenameOptions{NewName: strings.TrimPrefix(inspect.Name, "/")}); renameErr != nil {
+		if _, renameErr := dockerClient.ContainerRename(restoreCtx, backupID, mobyClient.ContainerRenameOptions{NewName: strings.TrimPrefix(inspect.Name, "/")}); renameErr != nil {
 			return fmt.Errorf("%w; rollback failed: rename backup: %w", err, renameErr)
 		}
 		if kit.FromPtr(inspect.State).Running || kit.FromPtr(inspect.State).Restarting {
-			if _, startErr := dockerClient.ContainerStart(restoreCtx, backupID, client.ContainerStartOptions{}); startErr != nil {
+			if _, startErr := dockerClient.ContainerStart(restoreCtx, backupID, mobyClient.ContainerStartOptions{}); startErr != nil {
 				return fmt.Errorf("%w; rollback failed: start backup: %w", err, startErr)
 			}
 		}
@@ -373,10 +373,10 @@ func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *clien
 	return fmt.Errorf("%w; rollback succeeded", err)
 }
 
-func (s *Service) stopAndRenameStandaloneContainer(ctx context.Context, dockerClient *client.Client, cnt container.Summary, inspect container.InspectResponse) (string, error) {
+func (s *Service) stopAndRenameStandaloneContainer(ctx context.Context, dockerClient *mobyClient.Client, cnt mobyContainer.Summary, inspect mobyContainer.InspectResponse) (string, error) {
 	name := containerSummaryName(cnt)
 	stopCtx, cancelStop := s.opCtx(ctx)
-	_, err := dockerClient.ContainerStop(stopCtx, cnt.ID, client.ContainerStopOptions{Signal: s.config.LabelPolicy.StopSignal(labelsFromInspect(inspect))})
+	_, err := dockerClient.ContainerStop(stopCtx, cnt.ID, mobyClient.ContainerStopOptions{Signal: s.config.LabelPolicy.StopSignal(labelsFromInspect(inspect))})
 	cancelStop()
 	if err != nil {
 		return "", fmt.Errorf("stop: %w", err)
@@ -390,23 +390,23 @@ func (s *Service) stopAndRenameStandaloneContainer(ctx context.Context, dockerCl
 	defer cancelOp()
 	if kit.FromPtr(inspect.HostConfig).AutoRemove {
 		// The daemon removes --rm containers once stopped; wait so the name is free for the recreate.
-		wait := dockerClient.ContainerWait(opCtx, cnt.ID, client.ContainerWaitOptions{Condition: container.WaitConditionRemoved})
+		wait := dockerClient.ContainerWait(opCtx, cnt.ID, mobyClient.ContainerWaitOptions{Condition: mobyContainer.WaitConditionRemoved})
 		select {
 		case <-wait.Result:
 		case err = <-wait.Error:
 		}
-		if err != nil && !cerrdefs.IsNotFound(err) {
+		if err != nil && !errdefs.IsNotFound(err) {
 			return "", fmt.Errorf("remove: %w", err)
 		}
 		_ = s.recordEvent(detached, "container_delete", cnt.ID, name, map[string]any{"action": "updater_delete"})
 		return "", nil
 	}
-	if _, err = dockerClient.ContainerRename(opCtx, cnt.ID, client.ContainerRenameOptions{
+	if _, err = dockerClient.ContainerRename(opCtx, cnt.ID, mobyClient.ContainerRenameOptions{
 		NewName: fmt.Sprintf("%s-arcane-update-%d", strings.TrimPrefix(inspect.Name, "/"), time.Now().UnixNano()),
 	}); err != nil {
 		if kit.FromPtr(inspect.State).Running || kit.FromPtr(inspect.State).Restarting {
 			startCtx, cancelStart := s.opCtx(detached)
-			_, startErr := dockerClient.ContainerStart(startCtx, cnt.ID, client.ContainerStartOptions{})
+			_, startErr := dockerClient.ContainerStart(startCtx, cnt.ID, mobyClient.ContainerStartOptions{})
 			cancelStart()
 			if startErr != nil {
 				return "", fmt.Errorf("rename: %w; rollback failed: start container: %w", err, startErr)
@@ -419,7 +419,9 @@ func (s *Service) stopAndRenameStandaloneContainer(ctx context.Context, dockerCl
 }
 
 // createAndStartStandaloneContainer recreates inspect's container from imageRef, starting it only if the old one ran.
-func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerClient *client.Client, cnt container.Summary, inspect container.InspectResponse, imageRef string) (string, error) {
+func (s *Service) createAndStartStandaloneContainer(
+	ctx context.Context, dockerClient *mobyClient.Client, cnt mobyContainer.Summary, inspect mobyContainer.InspectResponse, imageRef string,
+) (string, error) {
 	name := containerSummaryName(cnt)
 	oldImageCtx, cancelOldImage := s.opCtx(ctx)
 	oldImage, err := dockerClient.ImageInspect(oldImageCtx, inspect.Image)
@@ -445,7 +447,7 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 
 	// Drop what the container inherited from its old image so the daemon merges in the new image's
 	// defaults, as on a fresh create; an unknown old image strips nothing.
-	imageConfig := cmp.Or(oldImage.Config, &dockerspec.DockerOCIImageConfig{})
+	imageConfig := cmp.Or(oldImage.Config, &v1.DockerOCIImageConfig{})
 	portBindings := kit.FromPtr(inspect.HostConfig).PortBindings
 	// keep: by-value copy of the inspected config; a full 25-field container.Config literal reads worse
 	cfg := new(kit.FromPtr(inspect.Config))
@@ -469,7 +471,7 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 		return ok
 	})
 	cfg.ExposedPorts = kit.Ternary(networkMode.IsContainer(), nil, maps.Clone(cfg.ExposedPorts))
-	maps.DeleteFunc(cfg.ExposedPorts, func(port network.Port, _ struct{}) bool {
+	maps.DeleteFunc(cfg.ExposedPorts, func(port mobyNetwork.Port, _ struct{}) bool {
 		_, exposed := imageConfig.ExposedPorts[port.String()]
 		_, bound := portBindings[port]
 		return exposed && !bound
@@ -488,7 +490,7 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 	cfg.Shell = kit.Ternary(slices.Equal(cfg.Shell, imageConfig.Shell), nil, cfg.Shell)
 	cfg.OnBuild = kit.Ternary(slices.Equal(cfg.OnBuild, imageConfig.OnBuild), nil, cfg.OnBuild)
 	if cfg.Healthcheck != nil && imageConfig.Healthcheck != nil {
-		cfg.Healthcheck = new(container.HealthConfig{
+		cfg.Healthcheck = new(mobyContainer.HealthConfig{
 			Test:          kit.Ternary(slices.Equal(cfg.Healthcheck.Test, imageConfig.Healthcheck.Test), nil, cfg.Healthcheck.Test),
 			Interval:      kit.Ternary(cfg.Healthcheck.Interval == imageConfig.Healthcheck.Interval, 0, cfg.Healthcheck.Interval),
 			Timeout:       kit.Ternary(cfg.Healthcheck.Timeout == imageConfig.Healthcheck.Timeout, 0, cfg.Healthcheck.Timeout),
@@ -500,9 +502,9 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 
 	newImageCtx, cancelNewImage := s.opCtx(ctx)
 	apiVersion := compat.DetectDockerAPIVersion(newImageCtx, dockerClient)
-	var inspectOptions []client.ImageInspectOption
+	var inspectOptions []mobyClient.ImageInspectOption
 	if compat.IsDockerAPIVersionAtLeast(apiVersion, "1.48") {
-		inspectOptions = append(inspectOptions, client.ImageInspectWithManifests(true))
+		inspectOptions = append(inspectOptions, mobyClient.ImageInspectWithManifests(true))
 	}
 	newImage, err := dockerClient.ImageInspect(newImageCtx, imageRef, inspectOptions...)
 	cancelNewImage()
@@ -511,9 +513,11 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 	}
 	if _, ok := cfg.Labels[compose.ImageLabelKey]; ok && err == nil {
 		// Mirror Compose: the host platform's available image manifest, else the only available one, else the image ID.
-		available := slices.DeleteFunc(slices.Clone(newImage.Manifests), func(m image.ManifestSummary) bool { return m.Kind != image.ManifestKindImage || !m.Available })
+		available := slices.DeleteFunc(slices.Clone(newImage.Manifests), func(m mobyImage.ManifestSummary) bool { return m.Kind != mobyImage.ManifestKindImage || !m.Available })
 		matcher := platforms.Default()
-		i := slices.IndexFunc(available, func(m image.ManifestSummary) bool { return m.ImageData != nil && matcher.Match(m.ImageData.Platform) })
+		i := slices.IndexFunc(available, func(m mobyImage.ManifestSummary) bool {
+			return m.ImageData != nil && matcher.Match(m.ImageData.Platform)
+		})
 		if i < 0 && len(available) == 1 {
 			i = 0
 		}
@@ -523,17 +527,17 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 		}
 	}
 
-	networkingConfig := func() *network.NetworkingConfig {
+	networkingConfig := func() *mobyNetwork.NetworkingConfig {
 		if networkMode.IsContainer() {
 			return nil
 		}
 		shortID := inspect.ID[:min(12, len(inspect.ID))]
 		networks := kit.FromPtr(inspect.NetworkSettings).Networks
-		endpoints := make(map[string]*network.EndpointSettings, len(networks))
+		endpoints := make(map[string]*mobyNetwork.EndpointSettings, len(networks))
 		for networkName, endpoint := range networks {
-			endpoint = cmp.Or(endpoint, &network.EndpointSettings{})
+			endpoint = cmp.Or(endpoint, &mobyNetwork.EndpointSettings{})
 			// Pre-1.44 inspect lists the old short ID as an alias; carrying it over would accumulate them.
-			endpoints[networkName] = &network.EndpointSettings{
+			endpoints[networkName] = &mobyNetwork.EndpointSettings{
 				IPAMConfig: endpoint.IPAMConfig,
 				Links:      endpoint.Links,
 				Aliases:    slices.DeleteFunc(slices.Clone(endpoint.Aliases), func(alias string) bool { return alias == shortID }),
@@ -543,14 +547,14 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 			}
 		}
 		if sanitized := compat.SanitizeContainerCreateEndpointSettingsForDockerAPI(endpoints, apiVersion); len(sanitized) > 0 {
-			return &network.NetworkingConfig{EndpointsConfig: sanitized}
+			return &mobyNetwork.NetworkingConfig{EndpointsConfig: sanitized}
 		}
 		return nil
 	}()
 
 	createCtx, cancelCreate := s.opCtx(ctx)
 	resp, err := compat.ContainerCreateWithCompatibility(createCtx, dockerClient, compat.CreateRequest{
-		Options: client.ContainerCreateOptions{
+		Options: mobyClient.ContainerCreateOptions{
 			Config:           cfg,
 			HostConfig:       hostConfig,
 			NetworkingConfig: networkingConfig,
@@ -566,11 +570,11 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 
 	if kit.FromPtr(inspect.State).Running || kit.FromPtr(inspect.State).Restarting {
 		startCtx, cancelStart := s.opCtx(ctx)
-		_, err = dockerClient.ContainerStart(startCtx, resp.ID, client.ContainerStartOptions{})
+		_, err = dockerClient.ContainerStart(startCtx, resp.ID, mobyClient.ContainerStartOptions{})
 		cancelStart()
 		if err != nil {
 			inspectCtx, cancelInspect := s.opCtx(ctx)
-			inspected, inspectErr := compat.ContainerInspectWithCompatibility(inspectCtx, dockerClient, resp.ID, client.ContainerInspectOptions{})
+			inspected, inspectErr := compat.ContainerInspectWithCompatibility(inspectCtx, dockerClient, resp.ID, mobyClient.ContainerInspectOptions{})
 			cancelInspect()
 			switch {
 			case inspectErr != nil:
@@ -588,15 +592,15 @@ func (s *Service) createAndStartStandaloneContainer(ctx context.Context, dockerC
 
 // pinVolumeMounts reattaches every volume the old container mounted by name, so anonymous and
 // image-declared volumes keep their data instead of being recreated empty.
-func pinVolumeMounts(binds []string, mounts []mount.Mount, mountPoints []container.MountPoint) ([]string, []mount.Mount) {
+func pinVolumeMounts(binds []string, mounts []mobyMount.Mount, mountPoints []mobyContainer.MountPoint) ([]string, []mobyMount.Mount) {
 	binds, mounts = slices.Clone(binds), slices.Clone(mounts)
 	for _, mountPoint := range mountPoints {
-		if mountPoint.Type != mount.TypeVolume || mountPoint.Name == "" {
+		if mountPoint.Type != mobyMount.TypeVolume || mountPoint.Name == "" {
 			continue
 		}
 		destination := path.Clean(mountPoint.Destination)
-		if i := slices.IndexFunc(mounts, func(m mount.Mount) bool { return path.Clean(m.Target) == destination }); i >= 0 {
-			if mounts[i].Type == mount.TypeVolume && mounts[i].Source == "" {
+		if i := slices.IndexFunc(mounts, func(m mobyMount.Mount) bool { return path.Clean(m.Target) == destination }); i >= 0 {
+			if mounts[i].Type == mobyMount.TypeVolume && mounts[i].Source == "" {
 				// keep: fills the cloned mount's empty source; a mount.Mount literal would drop its options
 				mounts[i].Source = mountPoint.Name
 			}
@@ -609,8 +613,8 @@ func pinVolumeMounts(binds []string, mounts []mount.Mount, mountPoints []contain
 		})
 		switch {
 		case i < 0:
-			mounts = append(mounts, mount.Mount{
-				Type:     mount.TypeVolume,
+			mounts = append(mounts, mobyMount.Mount{
+				Type:     mobyMount.TypeVolume,
 				Source:   mountPoint.Name,
 				Target:   mountPoint.Destination,
 				ReadOnly: !mountPoint.RW,
@@ -622,12 +626,12 @@ func pinVolumeMounts(binds []string, mounts []mount.Mount, mountPoints []contain
 	return binds, mounts
 }
 
-func (s *Service) removeFailedCreatedContainer(ctx context.Context, dockerClient *client.Client, containerID, containerName string) {
+func (s *Service) removeFailedCreatedContainer(ctx context.Context, dockerClient *mobyClient.Client, containerID, containerName string) {
 	if containerID == "" {
 		return
 	}
 	removeCtx, cancelRemove := s.opCtx(ctx)
-	_, err := dockerClient.ContainerRemove(removeCtx, containerID, client.ContainerRemoveOptions{Force: true})
+	_, err := dockerClient.ContainerRemove(removeCtx, containerID, mobyClient.ContainerRemoveOptions{Force: true})
 	cancelRemove()
 	if err != nil {
 		s.logger.WarnContext(ctx, "failed to remove container after unsuccessful recreate", "containerId", containerID, "containerName", containerName, "error", err)
@@ -637,23 +641,23 @@ func (s *Service) removeFailedCreatedContainer(ctx context.Context, dockerClient
 }
 
 // pinNetworkContainer rewrites a container:<id> network mode to the owner's name, which survives its recreate.
-func pinNetworkContainer(inspect *container.InspectResponse, containers []container.Summary) {
+func pinNetworkContainer(inspect *mobyContainer.InspectResponse, containers []mobyContainer.Summary) {
 	if !kit.FromPtr(inspect.HostConfig).NetworkMode.IsContainer() {
 		return
 	}
 	ref := strings.TrimPrefix(strings.TrimSpace(inspect.HostConfig.NetworkMode.ConnectedContainer()), "/")
-	if ref == "" || slices.ContainsFunc(containers, func(c container.Summary) bool { return containerSummaryName(c) == ref }) {
+	if ref == "" || slices.ContainsFunc(containers, func(c mobyContainer.Summary) bool { return containerSummaryName(c) == ref }) {
 		return
 	}
-	if i := slices.IndexFunc(containers, func(c container.Summary) bool { return strings.HasPrefix(c.ID, ref) }); i >= 0 {
+	if i := slices.IndexFunc(containers, func(c mobyContainer.Summary) bool { return strings.HasPrefix(c.ID, ref) }); i >= 0 {
 		// keep: HostConfig is the inspected container's own; a full HostConfig literal reads worse
-		inspect.HostConfig.NetworkMode = container.NetworkMode("container:" + containerSummaryName(containers[i]))
+		inspect.HostConfig.NetworkMode = mobyContainer.NetworkMode("container:" + containerSummaryName(containers[i]))
 	}
 }
 
 // containerSummaryName returns the container's own name, skipping legacy link aliases such as
 // "web/db", or its short ID when it has none.
-func containerSummaryName(cnt container.Summary) string {
+func containerSummaryName(cnt mobyContainer.Summary) string {
 	if i := slices.IndexFunc(cnt.Names, func(n string) bool { return !strings.Contains(strings.TrimPrefix(n, "/"), "/") }); i >= 0 {
 		return cmp.Or(strings.TrimPrefix(cnt.Names[i], "/"), cnt.ID[:min(12, len(cnt.ID))])
 	}

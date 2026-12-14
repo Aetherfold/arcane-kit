@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/updater/labels"
@@ -17,7 +17,7 @@ import (
 type (
 	// ContainerWithDeps represents a container and its restart dependencies.
 	ContainerWithDeps struct {
-		Container   container.Summary
+		Container   mobyContainer.Summary
 		Name        string
 		Links       []string
 		DependsOn   []string
@@ -63,7 +63,7 @@ func (s *ContainerSorter) Sort() ([]ContainerWithDeps, error) {
 
 // ExtractContainerDeps extracts dependency information from a container
 // inspect response, keyed by the caller's display name for the container.
-func ExtractContainerDeps(ctx context.Context, logger *slog.Logger, name string, cnt container.Summary, inspect container.InspectResponse) ContainerWithDeps {
+func ExtractContainerDeps(ctx context.Context, logger *slog.Logger, name string, cnt mobyContainer.Summary, inspect mobyContainer.InspectResponse) ContainerWithDeps {
 	var links []string
 	for _, link := range kit.FromPtr(inspect.HostConfig).Links {
 		linkName, _, _ := strings.Cut(link, ":")

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/image"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyImage "github.com/moby/moby/api/types/image"
 
 	"kit.getarcane.app/docker"
 )
@@ -56,7 +56,7 @@ func TestPreflightComposeImage(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			service := newServiceForTest(t, Config{ProjectUpdater: tt.adapter, SelfContainerID: tt.selfID})
-			_, err := service.preflightComposeImage(t.Context(), "self", container.InspectResponse{Config: &container.Config{Image: "app:1", Labels: tt.labels}}, tt.newRef, nil)
+			_, err := service.preflightComposeImage(t.Context(), "self", mobyContainer.InspectResponse{Config: &mobyContainer.Config{Image: "app:1", Labels: tt.labels}}, tt.newRef, nil)
 			if (err != nil) != tt.wantError {
 				t.Fatalf("error = %v, wantError %v", err, tt.wantError)
 			}
@@ -78,22 +78,22 @@ func TestUpdateComposeImage(t *testing.T) {
 			dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 				switch dockerAPIPath(r.URL.Path) {
 				case "/images/app:2/json":
-					writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:same"})
+					writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:same"})
 				case "/containers/json":
-					writeDockerJSON(t, w, []container.Summary{{ID: "new"}})
+					writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "new"}})
 				case "/containers/new/json":
-					writeDockerJSON(t, w, container.InspectResponse{Image: "sha256:same", Config: &container.Config{Image: "app:2"}, State: &container.State{Running: true}})
+					writeDockerJSON(t, w, mobyContainer.InspectResponse{Image: "sha256:same", Config: &mobyContainer.Config{Image: "app:2"}, State: &mobyContainer.State{Running: true}})
 				default:
 					t.Errorf("unexpected API request %s", r.URL.Path)
 					http.NotFound(w, r)
 				}
 			})
 			service := newServiceForTest(t, Config{ProjectUpdater: adapter, DockerClientProvider: &fakeDockerClientProvider{client: dockerClient}})
-			inspect := container.InspectResponse{
+			inspect := mobyContainer.InspectResponse{
 				Image:  "sha256:same",
-				Config: &container.Config{Image: "app:1", Labels: map[string]string{docker.ComposeProjectLabelKey: "app", docker.ComposeServiceLabelKey: "web"}},
+				Config: &mobyContainer.Config{Image: "app:1", Labels: map[string]string{docker.ComposeProjectLabelKey: "app", docker.ComposeServiceLabelKey: "web"}},
 			}
-			err := service.updateComposeOrStandalone(t.Context(), container.Summary{ID: "old"}, inspect, "app:2")
+			err := service.updateComposeOrStandalone(t.Context(), mobyContainer.Summary{ID: "old"}, inspect, "app:2")
 			if (err != nil) != failed {
 				t.Fatalf("error = %v", err)
 			}
@@ -119,20 +119,20 @@ func TestVerifyComposeService(t *testing.T) {
 			dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 				switch dockerAPIPath(r.URL.Path) {
 				case "/images/app:2/json":
-					writeDockerJSON(t, w, image.InspectResponse{ID: "sha256:same"})
+					writeDockerJSON(t, w, mobyImage.InspectResponse{ID: "sha256:same"})
 				case "/containers/json":
 					if !strings.Contains(r.URL.Query().Get("filters"), "com.docker.compose.service=web") {
 						t.Error("missing service filter")
 					}
 					if tt.empty {
-						writeDockerJSON(t, w, []container.Summary{})
+						writeDockerJSON(t, w, []mobyContainer.Summary{})
 						return
 					}
-					writeDockerJSON(t, w, []container.Summary{{ID: "replica-one"}, {ID: "replica-two"}})
+					writeDockerJSON(t, w, []mobyContainer.Summary{{ID: "replica-one"}, {ID: "replica-two"}})
 				case "/containers/replica-one/json":
-					writeDockerJSON(t, w, container.InspectResponse{Image: "sha256:same", Config: &container.Config{Image: "app:2"}, State: &container.State{Running: true}})
+					writeDockerJSON(t, w, mobyContainer.InspectResponse{Image: "sha256:same", Config: &mobyContainer.Config{Image: "app:2"}, State: &mobyContainer.State{Running: true}})
 				case "/containers/replica-two/json":
-					writeDockerJSON(t, w, container.InspectResponse{Image: tt.imageID, Config: &container.Config{Image: tt.configuredRef}, State: &container.State{Running: tt.running}})
+					writeDockerJSON(t, w, mobyContainer.InspectResponse{Image: tt.imageID, Config: &mobyContainer.Config{Image: tt.configuredRef}, State: &mobyContainer.State{Running: tt.running}})
 				default:
 					t.Errorf("unexpected request %s", r.URL.Path)
 					http.NotFound(w, r)

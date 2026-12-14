@@ -4,14 +4,14 @@ import (
 	"context"
 	"io"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
 	// DockerClientProvider provides Docker clients. The provider owns their lifecycle, so Service never
 	// closes them, and it may return the same client across calls.
 	DockerClientProvider interface {
-		DockerClient(ctx context.Context) (*client.Client, error)
+		DockerClient(ctx context.Context) (*mobyClient.Client, error)
 	}
 
 	// ImagePuller pulls images and may write progress to progress. A nil progress

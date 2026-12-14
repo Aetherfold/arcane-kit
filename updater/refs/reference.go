@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	ref "github.com/distribution/reference"
+	"github.com/distribution/reference"
 
 	"kit.getarcane.app/registry"
 	"kit.getarcane.app/updater/digest"
@@ -29,16 +29,16 @@ func NormalizeReference(imageRef string) (*Reference, error) {
 		trimmed = before
 	}
 
-	named, err := ref.ParseNormalizedNamed(trimmed)
+	named, err := reference.ParseNormalizedNamed(trimmed)
 	if err != nil {
 		return nil, fmt.Errorf("invalid image reference %q: %w", imageRef, err)
 	}
 
-	registryHost := registry.Normalize(ref.Domain(named))
-	repository := ref.Path(named)
+	registryHost := registry.Normalize(reference.Domain(named))
+	repository := reference.Path(named)
 
 	tag := "latest"
-	if tagged, ok := named.(ref.NamedTagged); ok {
+	if tagged, ok := named.(reference.NamedTagged); ok {
 		tag = tagged.Tag()
 	}
 

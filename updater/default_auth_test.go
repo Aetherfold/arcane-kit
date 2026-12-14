@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	dockerauthconfig "github.com/moby/moby/api/pkg/authconfig"
+	mobyAuthConfig "github.com/moby/moby/api/pkg/authconfig"
 	"github.com/moby/moby/api/types/jsonstream"
-	dockerregistry "github.com/moby/moby/api/types/registry"
+	mobyRegistry "github.com/moby/moby/api/types/registry"
 )
 
 func TestDefaultImagePullerIgnoresRepositoryEnvAuth(t *testing.T) {
@@ -25,7 +25,7 @@ func TestDefaultImagePullerIgnoresRepositoryEnvAuth(t *testing.T) {
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/create":
-			gotAuth = r.Header.Get(dockerregistry.AuthHeader)
+			gotAuth = r.Header.Get(mobyRegistry.AuthHeader)
 			if got := r.URL.Query().Get("fromImage"); got != "registry.example.com/team/app" {
 				t.Fatalf("fromImage = %q, want registry.example.com/team/app", got)
 			}
@@ -77,7 +77,7 @@ func TestDefaultImagePullerUsesDockerConfigRegistryAuth(t *testing.T) {
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/create":
-			gotAuth = r.Header.Get(dockerregistry.AuthHeader)
+			gotAuth = r.Header.Get(mobyRegistry.AuthHeader)
 			writeDockerJSON(t, w, jsonstream.Message{Status: "Pulled"})
 		default:
 			http.Error(w, "unexpected path: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
@@ -105,7 +105,7 @@ func TestDefaultImagePullerRetriesAnonymouslyAfterAuthRejected(t *testing.T) {
 	dockerClient := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch dockerAPIPath(r.URL.Path) {
 		case "/images/create":
-			authHeaders = append(authHeaders, r.Header.Get(dockerregistry.AuthHeader))
+			authHeaders = append(authHeaders, r.Header.Get(mobyRegistry.AuthHeader))
 			if len(authHeaders) == 1 {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
@@ -185,13 +185,13 @@ func TestDefaultRegistryDigestResolverUsesDockerConfigAuthAfterUnauthorized(t *t
 	}
 }
 
-func decodeDefaultRegistryAuth(t *testing.T, encoded string) dockerregistry.AuthConfig {
+func decodeDefaultRegistryAuth(t *testing.T, encoded string) mobyRegistry.AuthConfig {
 	t.Helper()
 
 	if strings.TrimSpace(encoded) == "" {
 		t.Fatal("registry auth header is empty")
 	}
-	authCfg, err := dockerauthconfig.Decode(encoded)
+	authCfg, err := mobyAuthConfig.Decode(encoded)
 	if err != nil {
 		t.Fatalf("decode registry auth: %v", err)
 	}

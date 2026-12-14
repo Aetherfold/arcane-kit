@@ -3,7 +3,7 @@ package updater
 import (
 	"cmp"
 	"context"
-	json "encoding/json/v2"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/google/go-containerregistry/pkg/authn"
-	dockerauthconfig "github.com/moby/moby/api/pkg/authconfig"
-	"github.com/moby/moby/client"
+	mobyAuthConfig "github.com/moby/moby/api/pkg/authconfig"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app/updater/refs"
 	"kit.getarcane.app/updater/registry"
@@ -25,8 +25,8 @@ type (
 	// after a short quiet window, and reconnects after the daemon goes away. Construct one with
 	// NewDockerClientProvider.
 	DockerClient struct {
-		client   atomic.Pointer[client.Client]
-		options  []client.Opt
+		client   atomic.Pointer[mobyClient.Client]
+		options  []mobyClient.Opt
 		lastPing atomic.Int64
 	}
 
@@ -45,8 +45,8 @@ const dockerClientPingTTL = 2 * time.Second
 
 // NewDockerClientProvider returns a provider for the local Docker environment plus options. The caller
 // owns it and should Close it, unless New built it, in which case Service.Close does.
-func NewDockerClientProvider(options ...client.Opt) *DockerClient {
-	return &DockerClient{options: append([]client.Opt{client.FromEnv}, options...)}
+func NewDockerClientProvider(options ...mobyClient.Opt) *DockerClient {
+	return &DockerClient{options: append([]mobyClient.Opt{mobyClient.FromEnv}, options...)}
 }
 
 // NewImagePuller returns an image puller backed by Docker's ImagePull API.
@@ -61,7 +61,7 @@ func NewRegistryDigestResolver() RegistryDigestResolver {
 
 // DockerClient returns a live Docker client, opening or reopening one as
 // needed. It implements DockerClientProvider.
-func (p *DockerClient) DockerClient(ctx context.Context) (*client.Client, error) {
+func (p *DockerClient) DockerClient(ctx context.Context) (*mobyClient.Client, error) {
 	if p == nil {
 		return nil, ErrDockerClientProviderRequired
 	}
@@ -74,7 +74,7 @@ func (p *DockerClient) DockerClient(ctx context.Context) (*client.Client, error)
 		if last := p.lastPing.Load(); last > 0 && time.Since(time.Unix(0, last)) < dockerClientPingTTL {
 			return dockerClient, nil
 		}
-		if _, err := dockerClient.Ping(ctx, client.PingOptions{}); err != nil {
+		if _, err := dockerClient.Ping(ctx, mobyClient.PingOptions{}); err != nil {
 			if ctx != nil && ctx.Err() != nil {
 				return nil, fmt.Errorf("ping docker daemon: %w", err)
 			}
@@ -89,11 +89,11 @@ func (p *DockerClient) DockerClient(ctx context.Context) (*client.Client, error)
 		return dockerClient, nil
 	}
 
-	dockerClient, err := client.New(p.options...)
+	dockerClient, err := mobyClient.New(p.options...)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = dockerClient.Ping(ctx, client.PingOptions{}); err != nil {
+	if _, err = dockerClient.Ping(ctx, mobyClient.PingOptions{}); err != nil {
 		return nil, fmt.Errorf("ping docker daemon: %w", errors.Join(err, dockerClient.Close()))
 	}
 	if p.client.CompareAndSwap(nil, dockerClient) {
@@ -136,15 +136,15 @@ func (p defaultImagePuller) PullImage(ctx context.Context, imageRef string, prog
 	if err != nil {
 		return fmt.Errorf("registry auth: %w", err)
 	}
-	pullOptions, err := func() (client.ImagePullOptions, error) {
+	pullOptions, err := func() (mobyClient.ImagePullOptions, error) {
 		if !ok {
-			return client.ImagePullOptions{}, nil
+			return mobyClient.ImagePullOptions{}, nil
 		}
-		registryAuth, encodeErr := dockerauthconfig.Encode(authConfig)
+		registryAuth, encodeErr := mobyAuthConfig.Encode(authConfig)
 		if encodeErr != nil {
-			return client.ImagePullOptions{}, fmt.Errorf("registry auth: encode registry auth: %w", encodeErr)
+			return mobyClient.ImagePullOptions{}, fmt.Errorf("registry auth: encode registry auth: %w", encodeErr)
 		}
-		return client.ImagePullOptions{
+		return mobyClient.ImagePullOptions{
 			RegistryAuth: registryAuth,
 			// Retry anonymously when the registry rejects the credentials.
 			PrivilegeFunc: func(context.Context) (string, error) { return "", nil },

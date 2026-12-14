@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
@@ -48,7 +48,7 @@ func (s *Service) RestartContainersUsingOldImages(ctx context.Context, targets R
 	if err != nil {
 		return nil, err
 	}
-	listResult, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: false})
+	listResult, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: false})
 	if err != nil {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
@@ -72,10 +72,10 @@ func (s *Service) RestartContainersUsingOldImages(ctx context.Context, targets R
 		}
 
 		// Inspect only when the summary alone cannot settle the match.
-		var inspected *container.InspectResponse
+		var inspected *mobyContainer.InspectResponse
 		newRef, matchValue := match.ResolveContainerImageMatch(summary, nil, targets.ByOldID, updatedNorm)
 		if newRef == "" && match.ShouldInspectUnmatchedContainerForImageMatch(summary) {
-			if inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, summary.ID, client.ContainerInspectOptions{}); inspectErr == nil {
+			if inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, summary.ID, mobyClient.ContainerInspectOptions{}); inspectErr == nil {
 				inspected = new(withConfiguredImage(inspectResult.Container))
 				newRef, matchValue = match.ResolveContainerImageMatch(summary, inspected, targets.ByOldID, updatedNorm)
 			}
@@ -105,7 +105,7 @@ func (s *Service) RestartContainersUsingOldImages(ctx context.Context, targets R
 	for i, scanned := range containers {
 		plan := plansByName[scanned.Name]
 		if plan.inspect == nil {
-			inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, scanned.Container.ID, client.ContainerInspectOptions{})
+			inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, scanned.Container.ID, mobyClient.ContainerInspectOptions{})
 			if inspectErr != nil {
 				continue
 			}
@@ -236,7 +236,7 @@ func partitionRestartUnits(scan *restartScan) [][]deps.ContainerWithDeps {
 // of all because it may stop this process, the self-updater.
 func (s *Service) executeRestartPlans(
 	ctx context.Context,
-	dockerClient *client.Client,
+	dockerClient *mobyClient.Client,
 	sorted []deps.ContainerWithDeps,
 	plansByName map[string]*restartPlan,
 	projects composeProjectCache,
@@ -260,7 +260,7 @@ func (s *Service) executeRestartPlans(
 		}
 		if plan.inspect == nil {
 			inspectCtx, cancelInspect := s.opCtx(ctx)
-			inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(inspectCtx, dockerClient, plan.cnt.ID, client.ContainerInspectOptions{})
+			inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(inspectCtx, dockerClient, plan.cnt.ID, mobyClient.ContainerInspectOptions{})
 			cancelInspect()
 			if inspectErr != nil {
 				results = append(results, standaloneRestartResult(candidate.Name, plan, StatusFailed, fmt.Sprintf("inspect failed: %v", inspectErr)))
@@ -342,7 +342,7 @@ func (s *Service) executeRestartPlans(
 // dependency order. The caller holds each candidate's BeginContainerUpdate claim.
 func (s *Service) updateStandaloneRestartCandidates(
 	ctx context.Context,
-	dockerClient *client.Client,
+	dockerClient *mobyClient.Client,
 	candidates []deps.ContainerWithDeps,
 	plansByName map[string]*restartPlan,
 ) map[string]ResourceResult {
@@ -379,7 +379,7 @@ func (s *Service) updateStandaloneRestartCandidates(
 // applyComposeServiceUpdate updates the candidate's Compose project once per run and verifies the service.
 func (s *Service) applyComposeServiceUpdate(
 	ctx context.Context,
-	dockerClient *client.Client,
+	dockerClient *mobyClient.Client,
 	name string,
 	plan *restartPlan,
 	projectID string,

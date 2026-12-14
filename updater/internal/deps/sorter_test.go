@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 )
 
 func TestContainerSorterOrdersDependenciesFirst(t *testing.T) {
@@ -54,11 +54,11 @@ func TestContainerSorterReportsCyclePath(t *testing.T) {
 }
 
 func TestExtractContainerDepsStripsLeadingSlashes(t *testing.T) {
-	got := ExtractContainerDeps(t.Context(), nil, "web", container.Summary{ID: "web-id"}, container.InspectResponse{
-		Config: &container.Config{
+	got := ExtractContainerDeps(t.Context(), nil, "web", mobyContainer.Summary{ID: "web-id"}, mobyContainer.InspectResponse{
+		Config: &mobyContainer.Config{
 			Labels: map[string]string{"COM.GETARCANEAPP.ARCANE.DEPENDS-ON": " /db , /cache "},
 		},
-		HostConfig: &container.HostConfig{
+		HostConfig: &mobyContainer.HostConfig{
 			Links:       []string{"/redis:redis"},
 			NetworkMode: "container:/vpn",
 		},

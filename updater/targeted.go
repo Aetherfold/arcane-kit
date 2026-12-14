@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app/docker/compat"
 	"kit.getarcane.app/updater/internal/deps"
@@ -31,7 +31,7 @@ func (s *Service) applyTargetedRecords(ctx context.Context, records []ImageUpdat
 	if err != nil {
 		return err
 	}
-	listed, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: true})
+	listed, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: true})
 	if err != nil {
 		return err
 	}
@@ -40,13 +40,13 @@ func (s *Service) applyTargetedRecords(ctx context.Context, records []ImageUpdat
 		return err
 	}
 	// Records and implicit candidates share one inspect per container.
-	inspections := map[string]container.InspectResponse{}
+	inspections := map[string]mobyContainer.InspectResponse{}
 	inspectErrs := map[string]error{}
-	inspect := func(id string) (container.InspectResponse, error) {
+	inspect := func(id string) (mobyContainer.InspectResponse, error) {
 		if cached, ok := inspections[id]; ok {
 			return cached, inspectErrs[id]
 		}
-		result, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, id, client.ContainerInspectOptions{})
+		result, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, id, mobyClient.ContainerInspectOptions{})
 		inspections[id], inspectErrs[id] = withConfiguredImage(result.Container), inspectErr
 		return inspections[id], inspectErr
 	}
@@ -152,8 +152,8 @@ func (s *Service) applyTargetedRecords(ctx context.Context, records []ImageUpdat
 // collectImplicitCandidates plans every other running, eligible container so dependents of targets can be restarted.
 func (s *Service) collectImplicitCandidates(
 	ctx context.Context,
-	inspect func(id string) (container.InspectResponse, error),
-	listed []container.Summary,
+	inspect func(id string) (mobyContainer.InspectResponse, error),
+	listed []mobyContainer.Summary,
 	proxy string,
 	excluded map[string]bool,
 	plansByName map[string]*restartPlan,
@@ -161,7 +161,7 @@ func (s *Service) collectImplicitCandidates(
 	var implicit []deps.ContainerWithDeps
 	for _, cnt := range listed {
 		name := containerSummaryName(cnt)
-		if _, planned := plansByName[name]; planned || cnt.State != container.StateRunning || name == proxy ||
+		if _, planned := plansByName[name]; planned || cnt.State != mobyContainer.StateRunning || name == proxy ||
 			s.eligibilityReason(cnt.ID, cnt.Names, cnt.Labels, excluded, enforceSettingsExclusions) != "" {
 			continue
 		}
@@ -176,13 +176,13 @@ func (s *Service) collectImplicitCandidates(
 	return implicit
 }
 
-func normalizedRunningImageRefs(containers []container.Summary, records []ImageUpdateRecord) []string {
+func normalizedRunningImageRefs(containers []mobyContainer.Summary, records []ImageUpdateRecord) []string {
 	if !slices.ContainsFunc(records, func(record ImageUpdateRecord) bool { return record.NeedsUpdate() && record.ContainerID == "" }) {
 		return nil
 	}
 	summaryRefs := make([]string, len(containers))
 	for i, cnt := range containers {
-		if cnt.State == container.StateRunning && !refs.IsImageIDLikeReference(cnt.Image) {
+		if cnt.State == mobyContainer.StateRunning && !refs.IsImageIDLikeReference(cnt.Image) {
 			summaryRefs[i] = refs.NormalizeImageUpdateRef(cnt.Image)
 		}
 	}
@@ -192,8 +192,8 @@ func normalizedRunningImageRefs(containers []container.Summary, records []ImageU
 // collectTargetRecord plans every running container record targets and reports the ones it must reject.
 func (s *Service) collectTargetRecord(
 	ctx context.Context,
-	inspectContainer func(id string) (container.InspectResponse, error),
-	containers []container.Summary,
+	inspectContainer func(id string) (mobyContainer.InspectResponse, error),
+	containers []mobyContainer.Summary,
 	summaryRefs []string,
 	proxy string,
 	record ImageUpdateRecord,
@@ -209,7 +209,7 @@ func (s *Service) collectTargetRecord(
 	failed := false
 	recordRef := refs.NormalizeImageUpdateRef(record.ImageRef())
 	for i, cnt := range containers {
-		if cnt.State != container.StateRunning || (record.ContainerID != "" && record.ContainerID != cnt.ID) {
+		if cnt.State != mobyContainer.StateRunning || (record.ContainerID != "" && record.ContainerID != cnt.ID) {
 			continue
 		}
 		// The summary's image ref, unless Docker reports an image ID for a moved tag, already rules most containers out.
@@ -267,8 +267,8 @@ func (s *Service) collectTargetRecord(
 // targetRecordPlan validates that record still applies to the container under its current policy.
 func (s *Service) targetRecordPlan(
 	ctx context.Context,
-	cnt container.Summary,
-	inspect container.InspectResponse,
+	cnt mobyContainer.Summary,
+	inspect mobyContainer.InspectResponse,
 	record ImageUpdateRecord,
 	excluded map[string]bool,
 	exclusions exclusionPolicy,
@@ -322,7 +322,7 @@ func (s *Service) targetRecordPlan(
 
 // pullTargetPlans pulls each planned target once, in scan order for deterministic outcomes, and unplans
 // failed and no-op targets so they do not seed dependency restarts.
-func (s *Service) pullTargetPlans(ctx context.Context, dockerClient *client.Client, scan *restartScan, opts Options) []ResourceResult {
+func (s *Service) pullTargetPlans(ctx context.Context, dockerClient *mobyClient.Client, scan *restartScan, opts Options) []ResourceResult {
 	pulled := map[string]error{}
 	var results []ResourceResult
 	for _, candidate := range scan.containers {

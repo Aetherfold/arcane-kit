@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker/compat"
@@ -170,7 +170,7 @@ func (s *Service) applyUpdatePlan(ctx context.Context, digestChecker *digestchec
 	return StatusUpdated, ""
 }
 
-func (s *Service) dockerClient(ctx context.Context) (*client.Client, error) {
+func (s *Service) dockerClient(ctx context.Context) (*mobyClient.Client, error) {
 	dockerClient, err := s.config.DockerClientProvider.DockerClient(ctx)
 	if err == nil && dockerClient == nil {
 		err = ErrNilDockerClient
@@ -194,7 +194,7 @@ func (s *Service) usedImages(ctx context.Context, exclusions exclusionPolicy) (m
 	if err != nil {
 		return nil, err
 	}
-	listResult, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: false})
+	listResult, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: false})
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ func (s *Service) usedImages(ctx context.Context, exclusions exclusionPolicy) (m
 			out[imageRef] = struct{}{}
 			continue
 		}
-		inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, summary.ID, client.ContainerInspectOptions{})
+		inspectResult, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, summary.ID, mobyClient.ContainerInspectOptions{})
 		inspect := withConfiguredImage(inspectResult.Container)
 		if inspectErr != nil || inspect.Config == nil ||
 			(exclusions == enforceSettingsExclusions && s.config.LabelPolicy.IsUpdateDisabled(inspect.Config.Labels)) {

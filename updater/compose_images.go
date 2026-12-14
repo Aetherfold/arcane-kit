@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
@@ -18,7 +18,7 @@ import (
 
 // preflightComposeImage resolves the Compose project a tag change to newRef must be persisted
 // through, and returns "" when the change needs none.
-func (s *Service) preflightComposeImage(ctx context.Context, containerID string, inspect container.InspectResponse, newRef string, cache composeProjectCache) (string, error) {
+func (s *Service) preflightComposeImage(ctx context.Context, containerID string, inspect mobyContainer.InspectResponse, newRef string, cache composeProjectCache) (string, error) {
 	labels := labelsFromInspect(inspect)
 	if s.isSelfUpdateCandidate(containerID, labels) || !isComposeTagChange(&inspect, newRef) {
 		return "", nil
@@ -42,7 +42,7 @@ func (s *Service) preflightComposeImage(ctx context.Context, containerID string,
 
 // isComposeTagChange reports whether recreating a Compose container as newRef changes its configured image,
 // which only a ProjectImageUpdater can persist.
-func isComposeTagChange(inspect *container.InspectResponse, newRef string) bool {
+func isComposeTagChange(inspect *mobyContainer.InspectResponse, newRef string) bool {
 	config := kit.FromPtr(kit.FromPtr(inspect).Config)
 	return refs.NormalizeImageUpdateRef(config.Image) != refs.NormalizeImageUpdateRef(newRef) &&
 		(docker.ComposeProjectLabel(config.Labels) != "" || docker.ComposeServiceLabel(config.Labels) != "")
@@ -50,7 +50,7 @@ func isComposeTagChange(inspect *container.InspectResponse, newRef string) bool 
 
 // verifyComposeDigestUpdate verifies that a Compose service is running and, unless the pulled image
 // kept the same ID (as in a forced recreate) or currentImageID is empty, no longer runs currentImageID.
-func verifyComposeDigestUpdate(ctx context.Context, dockerClient *client.Client, projectName, serviceName, currentImageID, targetRef string) error {
+func verifyComposeDigestUpdate(ctx context.Context, dockerClient *mobyClient.Client, projectName, serviceName, currentImageID, targetRef string) error {
 	oldImageID := ""
 	if currentImageID != "" {
 		if pulled, pulledErr := dockerClient.ImageInspect(ctx, targetRef); pulledErr != nil || pulled.ID != currentImageID {
@@ -62,7 +62,7 @@ func verifyComposeDigestUpdate(ctx context.Context, dockerClient *client.Client,
 
 // verifyComposeService checks that a service has running containers that run targetRef or, without a
 // target, no longer run oldImageID when one is given.
-func verifyComposeService(ctx context.Context, dockerClient *client.Client, projectName, serviceName, oldImageID, targetRef string) error {
+func verifyComposeService(ctx context.Context, dockerClient *mobyClient.Client, projectName, serviceName, oldImageID, targetRef string) error {
 	targetID := ""
 	if targetRef != "" {
 		image, err := dockerClient.ImageInspect(ctx, targetRef)
@@ -73,8 +73,8 @@ func verifyComposeService(ctx context.Context, dockerClient *client.Client, proj
 			return errors.New("verify compose service: target image has no image ID")
 		}
 	}
-	filters := make(client.Filters).Add("label", docker.ComposeProjectLabelKey+"="+projectName, docker.ComposeServiceLabelKey+"="+serviceName, compose.ServiceContainerFilter)
-	containers, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{Filters: filters})
+	filters := make(mobyClient.Filters).Add("label", docker.ComposeProjectLabelKey+"="+projectName, docker.ComposeServiceLabelKey+"="+serviceName, compose.ServiceContainerFilter)
+	containers, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{Filters: filters})
 	if err != nil {
 		return fmt.Errorf("verify compose service: list service containers: %w", err)
 	}
@@ -83,9 +83,9 @@ func verifyComposeService(ctx context.Context, dockerClient *client.Client, proj
 	}
 	for _, cnt := range containers.Items {
 		currentImageID := strings.TrimSpace(cnt.ImageID)
-		var current container.InspectResponse
+		var current mobyContainer.InspectResponse
 		if targetID != "" || currentImageID == "" {
-			inspected, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, cnt.ID, client.ContainerInspectOptions{})
+			inspected, inspectErr := compat.ContainerInspectWithCompatibility(ctx, dockerClient, cnt.ID, mobyClient.ContainerInspectOptions{})
 			if inspectErr != nil {
 				return fmt.Errorf("verify compose service: inspect container %s: %w", cnt.ID, inspectErr)
 			}

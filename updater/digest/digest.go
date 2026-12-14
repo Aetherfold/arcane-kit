@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	oci "github.com/opencontainers/go-digest"
+	"github.com/opencontainers/go-digest"
 )
 
 // Normalize parses and canonicalizes an OCI digest.
 func Normalize(value string) (string, error) {
-	parsed, err := oci.Parse(strings.TrimSpace(value))
+	parsed, err := digest.Parse(strings.TrimSpace(value))
 	if err != nil {
 		return "", fmt.Errorf("invalid OCI digest %q: %w", value, err)
 	}

@@ -9,8 +9,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
@@ -102,8 +102,8 @@ func (u dockerComposeProjectUpdater) resolveProjectMetadata(ctx context.Context,
 		return dockerComposeProjectMetadata{}, ErrNilDockerClient
 	}
 
-	filters := make(client.Filters).Add("label", docker.ComposeProjectLabelKey+"="+composeName, compose.ServiceContainerFilter)
-	containers, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: filters})
+	filters := make(mobyClient.Filters).Add("label", docker.ComposeProjectLabelKey+"="+composeName, compose.ServiceContainerFilter)
+	containers, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: true, Filters: filters})
 	if err != nil {
 		return dockerComposeProjectMetadata{}, fmt.Errorf("list compose containers: %w", err)
 	}
@@ -127,7 +127,7 @@ func (u dockerComposeProjectUpdater) resolveProjectMetadata(ctx context.Context,
 	}, nil
 }
 
-func composeMetadataScore(cnt container.Summary) int {
+func composeMetadataScore(cnt mobyContainer.Summary) int {
 	score := 0
 	if strings.TrimSpace(cnt.Labels[compose.ConfigFilesLabelKey]) != "" {
 		score += 4
@@ -135,7 +135,7 @@ func composeMetadataScore(cnt container.Summary) int {
 	if strings.TrimSpace(cnt.Labels[compose.WorkingDirLabelKey]) != "" {
 		score += 2
 	}
-	if cnt.State == container.StateRunning {
+	if cnt.State == mobyContainer.StateRunning {
 		score++
 	}
 	return score

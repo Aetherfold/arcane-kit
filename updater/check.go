@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/updater/digest"
@@ -203,7 +203,7 @@ func (s *Service) CheckContainerUpdate(ctx context.Context, containerID string) 
 // containerEligibility reports why a container cannot be updated, or "" when it can; policy decides
 // whether the updater opt-out label and the excluded set, from excludedContainerSet, apply on top of the
 // Swarm and config checks.
-func (s *Service) containerEligibility(inspect container.InspectResponse, excluded map[string]bool, policy exclusionPolicy) string {
+func (s *Service) containerEligibility(inspect mobyContainer.InspectResponse, excluded map[string]bool, policy exclusionPolicy) string {
 	if inspect.Config == nil {
 		return "container config unavailable"
 	}

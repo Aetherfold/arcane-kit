@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 	"github.com/opencontainers/go-digest"
 )
 
 type (
 	fakeDockerClientProvider struct {
-		client *client.Client
+		client *mobyClient.Client
 		err    error
 		calls  int
 	}
@@ -204,7 +204,7 @@ func newServiceForTest(t *testing.T, config Config) *Service {
 	return service
 }
 
-func (f *fakeDockerClientProvider) DockerClient(ctx context.Context) (*client.Client, error) {
+func (f *fakeDockerClientProvider) DockerClient(ctx context.Context) (*mobyClient.Client, error) {
 	if ctx != nil {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -376,13 +376,13 @@ func (r *recordingSelfUpdater) TriggerSelfUpdate(ctx context.Context, target Sel
 	return nil
 }
 
-func newDockerClientForHandler(t *testing.T, handler http.HandlerFunc) *client.Client {
+func newDockerClientForHandler(t *testing.T, handler http.HandlerFunc) *mobyClient.Client {
 	t.Helper()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	dockerClient, err := client.New(client.WithHost(server.URL), client.WithAPIVersion("1.41"))
+	dockerClient, err := mobyClient.New(mobyClient.WithHost(server.URL), mobyClient.WithAPIVersion("1.41"))
 	if err != nil {
 		t.Fatalf("new docker client: %v", err)
 	}

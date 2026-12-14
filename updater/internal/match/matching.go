@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
@@ -23,7 +23,7 @@ func AppendImageUpdateRecordIDToOldIDs(oldIDs []string, recordID string) []strin
 }
 
 // ResolveContainerImageMatch finds the new image reference for a running container.
-func ResolveContainerImageMatch(c container.Summary, inspect *container.InspectResponse, oldIDToNewRef, updatedNorm map[string]string) (newRef, match string) {
+func ResolveContainerImageMatch(c mobyContainer.Summary, inspect *mobyContainer.InspectResponse, oldIDToNewRef, updatedNorm map[string]string) (newRef, match string) {
 	if nr, ok := oldIDToNewRef[c.ImageID]; ok && c.ImageID != "" {
 		return nr, c.ImageID
 	}
@@ -43,7 +43,7 @@ func ResolveContainerImageMatch(c container.Summary, inspect *container.InspectR
 }
 
 // ShouldInspectUnmatchedContainerForImageMatch reports whether inspect may recover a tag match.
-func ShouldInspectUnmatchedContainerForImageMatch(c container.Summary) bool {
+func ShouldInspectUnmatchedContainerForImageMatch(c mobyContainer.Summary) bool {
 	if strings.TrimSpace(c.Image) == "" || refs.IsImageIDLikeReference(c.Image) {
 		return true
 	}
@@ -54,6 +54,6 @@ func ShouldInspectUnmatchedContainerForImageMatch(c container.Summary) bool {
 }
 
 // CurrentContainerImageID returns the best available image ID for a container.
-func CurrentContainerImageID(c container.Summary, inspect *container.InspectResponse) string {
+func CurrentContainerImageID(c mobyContainer.Summary, inspect *mobyContainer.InspectResponse) string {
 	return cmp.Or(strings.TrimSpace(c.ImageID), strings.TrimSpace(kit.FromPtr(inspect).Image))
 }

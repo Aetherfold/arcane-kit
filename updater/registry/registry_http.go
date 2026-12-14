@@ -20,7 +20,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/types"
 
 	"kit.getarcane.app"
-	kitregistry "kit.getarcane.app/registry"
+	"kit.getarcane.app/registry"
 )
 
 type (
@@ -201,7 +201,7 @@ func remoteOptions(ctx context.Context, req Request, extra ...remote.Option) []r
 }
 
 func parseRepository(registryHost, repository string) (name.Repository, error) {
-	registryHost = kitregistry.Normalize(registryHost)
+	registryHost = registry.Normalize(registryHost)
 	if registryHost == "docker.io" {
 		registryHost = defaultRegistryHost
 	}

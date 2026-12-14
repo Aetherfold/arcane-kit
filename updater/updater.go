@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 )
@@ -34,10 +34,10 @@ type (
 	}
 
 	restartPlan struct {
-		inspect  *container.InspectResponse
+		inspect  *mobyContainer.InspectResponse
 		newRef   string
 		match    string
-		cnt      container.Summary
+		cnt      mobyContainer.Summary
 		implicit bool
 	}
 )
