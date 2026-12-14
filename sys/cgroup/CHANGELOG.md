@@ -1,3 +1,17 @@
+## sys/cgroup/v0.4.3
+
+### Bug fixes
+
+* bump dependencies([7c708cc](https://github.com/getarcaneapp/kit/commit/7c708ccba950499925b6ae5b6d38e74d28b87ceb) by @kmendell)
+
+### Other
+
+* switch test assertions to go-openapi/testify v2([c1abb0a](https://github.com/getarcaneapp/kit/commit/c1abb0aecc5f21a10e08cf8bcaafc91dc21f9c4a) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/sys/cgroup/v0.4.2...sys/cgroup/v0.4.3
+
 ## sys/cgroup/v0.4.2
 
 ### Bug fixes
