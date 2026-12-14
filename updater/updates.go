@@ -1,17 +1,14 @@
-// Package types contains tag update policies and adapter contracts.
-package types
+package updater
 
-import "context"
+import (
+	"context"
+
+	"kit.getarcane.app/updater/pkg/utils/tagpolicy"
+)
 
 type (
-	// Policy controls image updates. The zero policy follows the current tag's digest; a constraint or
-	// tag pattern, or strategy auto, selects tag updates for stable semantic versions;
-	// strategy tag, a constraint or a tag pattern also accept partial versions such as 18.6.
-	Policy struct {
-		Strategy   string `json:"strategy,omitempty"`
-		Constraint string `json:"constraint,omitempty"`
-		TagPattern string `json:"tagPattern,omitempty"`
-	}
+	// Policy controls image updates. The zero policy follows the current tag's digest.
+	Policy = tagpolicy.Policy
 
 	// RegistryTagLister lists every tag in an image's repository or returns an error.
 	RegistryTagLister interface {

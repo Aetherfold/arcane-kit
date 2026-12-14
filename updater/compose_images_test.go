@@ -11,19 +11,18 @@ import (
 	"github.com/moby/moby/api/types/image"
 
 	"kit.getarcane.app/docker"
-	updatetypes "kit.getarcane.app/updater/types"
 )
 
 type (
 	recordingProjectImages struct {
 		imageErr  error
-		changes   map[string]updatetypes.ServiceImageChange
+		changes   map[string]ServiceImageChange
 		projectID string
 		fakeProjectUpdater
 	}
 )
 
-func (f *recordingProjectImages) UpdateServiceImages(_ context.Context, projectID string, changes map[string]updatetypes.ServiceImageChange) error {
+func (f *recordingProjectImages) UpdateServiceImages(_ context.Context, projectID string, changes map[string]ServiceImageChange) error {
 	f.projectID, f.changes = projectID, changes
 	return f.imageErr
 }
@@ -98,7 +97,7 @@ func TestUpdateComposeImage(t *testing.T) {
 			if (err != nil) != failed {
 				t.Fatalf("error = %v", err)
 			}
-			if adapter.projectID != "project-app" || adapter.changes["web"] != (updatetypes.ServiceImageChange{ExpectedRef: "app:1", TargetRef: "app:2"}) {
+			if adapter.projectID != "project-app" || adapter.changes["web"] != (ServiceImageChange{ExpectedRef: "app:1", TargetRef: "app:2"}) {
 				t.Fatalf("unexpected adapter arguments %s %#v", adapter.projectID, adapter.changes)
 			}
 		})

@@ -194,7 +194,7 @@ Image IDs and digest-pinned references are ineligible, including with `Force`.
 ### Checking and recording candidates
 
 `CheckContainerUpdate` returns a candidate without pulling, recreating, or writing
-pending records. `CheckImageUpdate` accepts a `types.CheckRequest` for callers that
+pending records. `CheckImageUpdate` accepts a `updater.CheckRequest` for callers that
 already have an image reference and policy. Supplying `CurrentDigest` avoids a
 local Docker lookup for digest checks. Errors from tag listing are returned;
 partial listings are never treated as an up-to-date result.
@@ -229,7 +229,7 @@ if check.UpdateAvailable {
 ```
 
 Import `kit.getarcane.app/updater/refs` for reference parsing and
-`kit.getarcane.app/updater/types` for check requests and policies. A host can
+`kit.getarcane.app/updater` for check requests and policies. A host can
 replace `Config.RegistryTagLister` to supply registry credentials or its own
 registry client. The default uses Docker configuration credentials and handles
 registry pagination, requesting 1000 tags per page and honoring the caller's
@@ -261,12 +261,12 @@ both, and Swarm tasks and immutable references stay ineligible.
 
 ### Compose host adapters
 
-For Compose tag changes, implement `types.ProjectImageUpdater` on the configured
+For Compose tag changes, implement `updater.ProjectImageUpdater` on the configured
 `ProjectUpdater`:
 
 ```go
 UpdateServiceImages(ctx context.Context, projectID string,
-    changes map[string]types.ServiceImageChange) error
+    changes map[string]updater.ServiceImageChange) error
 ```
 
 Each service change contains `ExpectedRef` and `TargetRef`. The adapter must check

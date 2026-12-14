@@ -20,7 +20,6 @@ import (
 	"kit.getarcane.app/docker"
 	"kit.getarcane.app/updater/internal/deps"
 	"kit.getarcane.app/updater/labels"
-	updatetypes "kit.getarcane.app/updater/types"
 )
 
 type (
@@ -38,7 +37,7 @@ type (
 
 	targetedComposeAdapter struct {
 		fixture *targetedDocker
-		changes map[string]updatetypes.ServiceImageChange
+		changes map[string]ServiceImageChange
 		fakeProjectUpdater
 		calls int
 		fail  bool
@@ -264,7 +263,7 @@ func TestApplyPendingTargetedRetainsRejected(t *testing.T) {
 	}
 }
 
-func (f *targetedComposeAdapter) UpdateServiceImages(_ context.Context, projectID string, changes map[string]updatetypes.ServiceImageChange) error {
+func (f *targetedComposeAdapter) UpdateServiceImages(_ context.Context, projectID string, changes map[string]ServiceImageChange) error {
 	f.calls++
 	f.changes = changes
 	if f.fail {

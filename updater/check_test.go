@@ -12,7 +12,6 @@ import (
 	"github.com/moby/moby/api/types/image"
 
 	"kit.getarcane.app/updater/labels"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
@@ -25,7 +24,7 @@ type (
 	testTagFilter struct {
 		err      error
 		rejected []string
-		seen     []types.TagCandidate
+		seen     []TagCandidate
 	}
 )
 
@@ -37,7 +36,7 @@ func (l *testTagLister) ListTags(ctx context.Context, _ string) ([]string, error
 	return l.tags, l.err
 }
 
-func (f *testTagFilter) AcceptTag(_ context.Context, candidate types.TagCandidate) (bool, error) {
+func (f *testTagFilter) AcceptTag(_ context.Context, candidate TagCandidate) (bool, error) {
 	f.seen = append(f.seen, candidate)
 	return !slices.Contains(f.rejected, candidate.TargetRef), f.err
 }
@@ -77,7 +76,7 @@ func TestSelectImageTagSkipsRejectedCandidates(t *testing.T) {
 				RegistryTagLister:  &testTagLister{tags: tags},
 				TagCandidateFilter: tt.filter,
 			})
-			result, err := service.selectImageTag(t.Context(), "", "sha256:image", "example/app:3.1.9", types.Policy{Strategy: "tag"})
+			result, err := service.selectImageTag(t.Context(), "", "sha256:image", "example/app:3.1.9", Policy{Strategy: "tag"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -96,7 +95,7 @@ func TestSelectImageTagSkipsRejectedCandidates(t *testing.T) {
 
 func TestCheckTagLabelDefaultsAndOverrides(t *testing.T) {
 	values := map[string]string{labels.LabelUpdateStrategy: " tag ", labels.LabelUpdateConstraint: " 3.x ", labels.LabelUpdateTagPattern: ` (?P<version>.*)-alpine `}
-	want := types.Policy{Strategy: "tag", Constraint: "3.x", TagPattern: `(?P<version>.*)-alpine`}
+	want := Policy{Strategy: "tag", Constraint: "3.x", TagPattern: `(?P<version>.*)-alpine`}
 	merged := newServiceForTest(t, Config{
 		DockerClientProvider: &fakeDockerClientProvider{},
 		LabelPolicy:          LabelPolicy{IsAgentFunc: func(map[string]string) bool { return true }},
@@ -104,10 +103,10 @@ func TestCheckTagLabelDefaultsAndOverrides(t *testing.T) {
 	if got := merged.TagPolicy(values); got != want {
 		t.Fatalf("TagPolicy = %+v, want %+v", got, want)
 	}
-	override := types.Policy{Strategy: "tag", Constraint: "4.x"}
+	override := Policy{Strategy: "tag", Constraint: "4.x"}
 	merged = newServiceForTest(t, Config{
 		DockerClientProvider: &fakeDockerClientProvider{},
-		LabelPolicy:          LabelPolicy{TagPolicyFunc: func(map[string]string) types.Policy { return override }},
+		LabelPolicy:          LabelPolicy{TagPolicyFunc: func(map[string]string) Policy { return override }},
 	}).config.LabelPolicy
 	if got := merged.TagPolicy(values); got != override {
 		t.Fatalf("override lost: %+v", got)
@@ -115,7 +114,7 @@ func TestCheckTagLabelDefaultsAndOverrides(t *testing.T) {
 	if !merged.IsUpdateDisabled(map[string]string{labels.LabelUpdater: "off"}) {
 		t.Fatal("default disabled policy lost")
 	}
-	if got := DefaultLabelPolicy().TagPolicy(nil); got != (types.Policy{}) {
+	if got := DefaultLabelPolicy().TagPolicy(nil); got != (Policy{}) {
 		t.Fatalf("unlabeled policy = %+v", got)
 	}
 }
@@ -127,7 +126,7 @@ func TestCheckImageTagCandidateWithoutDockerOrMutation(t *testing.T) {
 	puller := &fakePuller{}
 	store := &fakePendingStore{}
 	service := newServiceForTest(t, Config{RegistryTagLister: lister, DockerClientProvider: provider, RegistryDigestResolver: resolver, ImagePuller: puller, PendingStore: store})
-	result, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: types.Policy{Strategy: "tag"}})
+	result, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "example/app:3.1.9", Policy: Policy{Strategy: "tag"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +148,7 @@ func TestCheckImageDigestFallback(t *testing.T) {
 			provider := &fakeDockerClientProvider{err: errors.New("unexpected Docker call")}
 			lister := &testTagLister{tags: []string{"3.1.9", "3.0.0"}}
 			service := newServiceForTest(t, Config{RegistryTagLister: lister, RegistryDigestResolver: resolver, DockerClientProvider: provider})
-			request := types.CheckRequest{ImageRef: "example/app:3.1.9", CurrentDigest: local, Policy: types.Policy{Strategy: strategy}}
+			request := CheckRequest{ImageRef: "example/app:3.1.9", CurrentDigest: local, Policy: Policy{Strategy: strategy}}
 			result, err := service.CheckImageUpdate(t.Context(), request)
 			if err != nil {
 				t.Fatal(err)
@@ -176,7 +175,7 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 		provider := &fakeDockerClientProvider{err: errors.New("unexpected Docker call")}
 		service := newServiceForTest(t, Config{RegistryTagLister: lister, RegistryDigestResolver: resolver, DockerClientProvider: provider})
 		for _, ref := range []string{"example/app@sha256:" + strings.Repeat("a", 64), "sha256:" + strings.Repeat("b", 64), strings.Repeat("c", 64)} {
-			result, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: ref, Policy: types.Policy{Strategy: "tag", Constraint: "invalid"}})
+			result, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: ref, Policy: Policy{Strategy: "tag", Constraint: "invalid"}})
 			if err != nil || result.UpdateAvailable || result.Reason == "" {
 				t.Fatalf("immutable result %+v, %v", result, err)
 			}
@@ -185,11 +184,11 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 			t.Fatal("immutable reference performed network operations")
 		}
 	})
-	for _, policy := range []types.Policy{{Strategy: "invalid"}, {Strategy: "tag", Constraint: "invalid"}, {Strategy: "tag", TagPattern: "["}} {
+	for _, policy := range []Policy{{Strategy: "invalid"}, {Strategy: "tag", Constraint: "invalid"}, {Strategy: "tag", TagPattern: "["}} {
 		t.Run(policy.Strategy+policy.Constraint+policy.TagPattern, func(t *testing.T) {
 			lister := &testTagLister{}
 			service := newServiceForTest(t, Config{RegistryTagLister: lister})
-			if _, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: policy}); err == nil {
+			if _, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "example/app:3.1.9", Policy: policy}); err == nil {
 				t.Fatal("expected policy error")
 			}
 			if lister.calls != 0 {
@@ -200,7 +199,7 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 	t.Run("listing failure", func(t *testing.T) {
 		sentinel := errors.New("registry rate limit")
 		service := newServiceForTest(t, Config{RegistryTagLister: &testTagLister{err: sentinel}})
-		result, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: types.Policy{Strategy: "tag"}})
+		result, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "example/app:3.1.9", Policy: Policy{Strategy: "tag"}})
 		if !errors.Is(err, sentinel) || result.UpdateAvailable {
 			t.Fatalf("result %+v, error %v", result, err)
 		}
@@ -210,7 +209,7 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 		cancel()
 		lister := &testTagLister{}
 		service := newServiceForTest(t, Config{RegistryTagLister: lister})
-		_, err := service.CheckImageUpdate(ctx, types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: types.Policy{Strategy: "tag"}})
+		_, err := service.CheckImageUpdate(ctx, CheckRequest{ImageRef: "example/app:3.1.9", Policy: Policy{Strategy: "tag"}})
 		if !errors.Is(err, context.Canceled) || lister.calls != 0 {
 			t.Fatalf("error = %v, listing calls = %d", err, lister.calls)
 		}
@@ -218,7 +217,7 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 	t.Run("invalid current digest", func(t *testing.T) {
 		resolver := &countingDigestResolver{}
 		service := newServiceForTest(t, Config{RegistryDigestResolver: resolver})
-		_, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: types.Policy{Strategy: "digest"}, CurrentDigest: "not-a-digest"})
+		_, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "example/app:3.1.9", Policy: Policy{Strategy: "digest"}, CurrentDigest: "not-a-digest"})
 		if err == nil || resolver.calls != 0 {
 			t.Fatalf("error = %v, resolver calls = %d", err, resolver.calls)
 		}
@@ -226,7 +225,7 @@ func TestCheckImageErrorsAndImmutableReferences(t *testing.T) {
 	t.Run("resolver failure", func(t *testing.T) {
 		sentinel := errors.New("registry authentication failed")
 		service := newServiceForTest(t, Config{RegistryDigestResolver: &countingDigestResolver{err: sentinel}})
-		_, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "example/app:3.1.9", Policy: types.Policy{Strategy: "digest"}, CurrentDigest: "sha256:" + strings.Repeat("a", 64)})
+		_, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "example/app:3.1.9", Policy: Policy{Strategy: "digest"}, CurrentDigest: "sha256:" + strings.Repeat("a", 64)})
 		if !errors.Is(err, sentinel) {
 			t.Fatalf("error = %v", err)
 		}
@@ -303,7 +302,7 @@ func TestCheckImageAutomaticStrategy(t *testing.T) {
 			lister := &testTagLister{tags: tt.tags}
 			provider := &fakeDockerClientProvider{err: errors.New("unexpected Docker access")}
 			service := newServiceForTest(t, Config{RegistryTagLister: lister, DockerClientProvider: provider})
-			result, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "app:" + tt.current, Policy: types.Policy{Strategy: "auto"}})
+			result, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "app:" + tt.current, Policy: Policy{Strategy: "auto"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -317,7 +316,7 @@ func TestCheckImageAutomaticStrategy(t *testing.T) {
 			lister := &testTagLister{err: errors.New("unexpected tag lookup")}
 			digest := "sha256:" + strings.Repeat("a", 64)
 			service := newServiceForTest(t, Config{RegistryTagLister: lister, RegistryDigestResolver: &countingDigestResolver{digest: digest}})
-			result, err := service.CheckImageUpdate(t.Context(), types.CheckRequest{ImageRef: "app:" + tag, CurrentDigest: digest})
+			result, err := service.CheckImageUpdate(t.Context(), CheckRequest{ImageRef: "app:" + tag, CurrentDigest: digest})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -17,7 +17,6 @@ import (
 	"kit.getarcane.app/updater/internal/digestcheck"
 	"kit.getarcane.app/updater/internal/match"
 	"kit.getarcane.app/updater/refs"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
@@ -390,7 +389,7 @@ func (s *Service) applyComposeServiceUpdate(
 	projectErr, processed := projectErrs[projectID]
 	if !processed {
 		opCtx, cancel := s.opCtx(ctx)
-		adapter, ok := s.config.ProjectUpdater.(types.ProjectImageUpdater)
+		adapter, ok := s.config.ProjectUpdater.(ProjectImageUpdater)
 		switch {
 		case group.err != nil:
 			projectErr = group.err

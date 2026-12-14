@@ -5,14 +5,13 @@ import (
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/updater/labels"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
 	// LabelPolicy decides from a container's labels whether the updater may touch it, whether the host must
 	// update it itself, and how to stop it. New fills nil funcs from DefaultLabelPolicy.
 	LabelPolicy struct {
-		TagPolicyFunc          func(map[string]string) types.Policy
+		TagPolicyFunc          func(map[string]string) Policy
 		IsUpdateDisabledFunc   func(map[string]string) bool
 		IsSelfUpdateTargetFunc func(map[string]string) bool
 		IsAgentFunc            func(map[string]string) bool
@@ -28,11 +27,11 @@ type (
 // no container is reported as managed by another tool.
 func DefaultLabelPolicy() LabelPolicy {
 	return LabelPolicy{
-		TagPolicyFunc: func(l map[string]string) types.Policy {
+		TagPolicyFunc: func(l map[string]string) Policy {
 			strategy, _ := labels.Lookup(l, labels.LabelUpdateStrategy)
 			constraint, _ := labels.Lookup(l, labels.LabelUpdateConstraint)
 			tagPattern, _ := labels.Lookup(l, labels.LabelUpdateTagPattern)
-			return types.Policy{
+			return Policy{
 				Strategy:   strings.TrimSpace(strategy),
 				Constraint: strings.TrimSpace(constraint),
 				TagPattern: strings.TrimSpace(tagPattern),
@@ -105,9 +104,9 @@ func (p LabelPolicy) StopSignal(containerLabels map[string]string) string {
 }
 
 // TagPolicy returns the image selection policy for a container.
-func (p LabelPolicy) TagPolicy(containerLabels map[string]string) types.Policy {
+func (p LabelPolicy) TagPolicy(containerLabels map[string]string) Policy {
 	if p.TagPolicyFunc == nil {
-		return types.Policy{}
+		return Policy{}
 	}
 	return p.TagPolicyFunc(containerLabels)
 }

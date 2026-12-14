@@ -10,7 +10,6 @@ import (
 	"github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
@@ -58,7 +57,7 @@ func New(config Config) (*Service, error) {
 			ImagePuller:            cmp.Or[ImagePuller](config.ImagePuller, defaultImagePuller{dockerClientProvider: provider, logger: logger}),
 			PendingStore:           cmp.Or(config.PendingStore, NewMemoryPendingStore()),
 			RegistryDigestResolver: cmp.Or[RegistryDigestResolver](config.RegistryDigestResolver, defaultRegistryDigestResolver{logger: logger}),
-			RegistryTagLister:      cmp.Or[types.RegistryTagLister](config.RegistryTagLister, defaultRegistryTagLister{logger: logger}),
+			RegistryTagLister:      cmp.Or[RegistryTagLister](config.RegistryTagLister, defaultRegistryTagLister{logger: logger}),
 			ProjectUpdater:         cmp.Or(config.ProjectUpdater, NewDockerComposeProjectUpdater(provider)),
 			LabelPolicy:            DefaultLabelPolicy().Merge(config.LabelPolicy),
 			RunRecorder:            config.RunRecorder,

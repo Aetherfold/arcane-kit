@@ -3,8 +3,6 @@ package updater
 import (
 	"log/slog"
 	"time"
-
-	"kit.getarcane.app/updater/types"
 )
 
 type (
@@ -23,7 +21,7 @@ type (
 		// NewRegistryDigestResolver(), which uses the local Docker credentials.
 		RegistryDigestResolver RegistryDigestResolver
 		// RegistryTagLister discovers version tags. Defaults to Docker-config credentials.
-		RegistryTagLister types.RegistryTagLister
+		RegistryTagLister RegistryTagLister
 		// ProjectUpdater updates Docker Compose services. Defaults to
 		// NewDockerComposeProjectUpdater(DockerClientProvider), which runs the docker compose CLI.
 		ProjectUpdater ProjectUpdater
@@ -46,7 +44,7 @@ type (
 		// images by listing running containers.
 		UsedImageCollector UsedImageCollector
 		// TagCandidateFilter is optional; when nil, every selected tag is used.
-		TagCandidateFilter types.TagCandidateFilter
+		TagCandidateFilter TagCandidateFilter
 
 		// Logger receives the updater's diagnostics. Defaults to slog.Default().
 		Logger *slog.Logger

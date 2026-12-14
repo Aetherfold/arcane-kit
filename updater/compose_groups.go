@@ -8,13 +8,12 @@ import (
 	"kit.getarcane.app"
 	"kit.getarcane.app/docker"
 	"kit.getarcane.app/updater/internal/deps"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
 	composeGroup struct {
 		err         error
-		images      map[string]types.ServiceImageChange
+		images      map[string]ServiceImageChange
 		projectName string
 		services    []string
 		tagChanges  bool
@@ -59,9 +58,9 @@ func (s *Service) buildComposeGroups(ctx context.Context, sorted []deps.Containe
 			continue
 		}
 		group := groups[project.ID]
-		change := types.ServiceImageChange{ExpectedRef: plan.inspect.Config.Image, TargetRef: plan.newRef}
+		change := ServiceImageChange{ExpectedRef: plan.inspect.Config.Image, TargetRef: plan.newRef}
 		previous, seen := group.images[serviceName]
-		images := kit.Ternary(group.images == nil, map[string]types.ServiceImageChange{}, group.images)
+		images := kit.Ternary(group.images == nil, map[string]ServiceImageChange{}, group.images)
 		images[serviceName] = change
 		groups[project.ID] = composeGroup{
 			images:      images,

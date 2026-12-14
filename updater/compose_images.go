@@ -14,7 +14,6 @@ import (
 	"kit.getarcane.app/docker/compat"
 	"kit.getarcane.app/updater/internal/compose"
 	"kit.getarcane.app/updater/refs"
-	updatetypes "kit.getarcane.app/updater/types"
 )
 
 // preflightComposeImage resolves the Compose project a tag change to newRef must be persisted
@@ -28,7 +27,7 @@ func (s *Service) preflightComposeImage(ctx context.Context, containerID string,
 	if projectName == "" || serviceName == "" {
 		return "", errors.New("compose tag update requires project and service labels")
 	}
-	if _, ok := s.config.ProjectUpdater.(updatetypes.ProjectImageUpdater); !ok {
+	if _, ok := s.config.ProjectUpdater.(ProjectImageUpdater); !ok {
 		return "", fmt.Errorf("compose project %s requires a ProjectImageUpdater adapter for tag updates", projectName)
 	}
 	project, err := s.lookupComposeProject(ctx, cache, projectName)

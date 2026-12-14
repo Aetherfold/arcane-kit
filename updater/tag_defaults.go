@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"kit.getarcane.app/updater/registry"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
@@ -17,7 +16,7 @@ type (
 )
 
 // NewRegistryTagLister lists registry tags using local Docker credentials.
-func NewRegistryTagLister() types.RegistryTagLister { return defaultRegistryTagLister{} }
+func NewRegistryTagLister() RegistryTagLister { return defaultRegistryTagLister{} }
 
 func (l defaultRegistryTagLister) ListTags(ctx context.Context, imageRef string) ([]string, error) {
 	req, err := defaultRegistryRequest(ctx, l.logger, imageRef, l.httpClient)

@@ -27,7 +27,6 @@ import (
 	"kit.getarcane.app/updater/internal/digestcheck"
 	"kit.getarcane.app/updater/labels"
 	"kit.getarcane.app/updater/refs"
-	updatetypes "kit.getarcane.app/updater/types"
 )
 
 // UpdateContainer updates a single Docker container by pulling its latest image and recreating it.
@@ -260,9 +259,9 @@ func (s *Service) updateComposeOrStandalone(ctx context.Context, target containe
 		if err != nil {
 			return err
 		}
-		adapter, _ := s.config.ProjectUpdater.(updatetypes.ProjectImageUpdater)
+		adapter, _ := s.config.ProjectUpdater.(ProjectImageUpdater)
 		opCtx, cancel := s.opCtx(ctx)
-		err = adapter.UpdateServiceImages(opCtx, projectID, map[string]updatetypes.ServiceImageChange{
+		err = adapter.UpdateServiceImages(opCtx, projectID, map[string]ServiceImageChange{
 			serviceName: {ExpectedRef: inspect.Config.Image, TargetRef: newRef},
 		})
 		cancel()

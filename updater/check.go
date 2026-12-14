@@ -13,18 +13,17 @@ import (
 	"kit.getarcane.app/updater/internal/digestcheck"
 	"kit.getarcane.app/updater/pkg/utils/tagpolicy"
 	"kit.getarcane.app/updater/refs"
-	"kit.getarcane.app/updater/types"
 )
 
 // CheckImageUpdate discovers an image update without pulling or changing state.
 // CurrentDigest should describe the image in use, not a separately cached tag.
-func (s *Service) CheckImageUpdate(ctx context.Context, request types.CheckRequest) (types.CheckResult, error) {
+func (s *Service) CheckImageUpdate(ctx context.Context, request CheckRequest) (CheckResult, error) {
 	result, err := s.selectImageTag(ctx, "", "", request.ImageRef, request.Policy)
 	if err != nil || result.Reason != "" || result.UpdateAvailable {
 		return result, err
 	}
-	digestResult := func(currentDigest, targetDigest string, updateAvailable bool) types.CheckResult {
-		return types.CheckResult{
+	digestResult := func(currentDigest, targetDigest string, updateAvailable bool) CheckResult {
+		return CheckResult{
 			CurrentRef:      result.CurrentRef,
 			TargetRef:       result.TargetRef,
 			CurrentVersion:  result.CurrentVersion,
@@ -62,16 +61,16 @@ func (s *Service) CheckImageUpdate(ctx context.Context, request types.CheckReque
 	return digestResult(check.LocalDigest, check.RemoteDigest, check.Error == nil && check.NeedsUpdate), check.Error
 }
 
-func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imageRef string, policy types.Policy) (types.CheckResult, error) {
+func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imageRef string, policy Policy) (CheckResult, error) {
 	if err := ctx.Err(); err != nil {
-		return types.CheckResult{
+		return CheckResult{
 			ContainerID: containerID,
 			CurrentRef:  imageRef,
 			TargetRef:   imageRef,
 		}, err
 	}
 	if refs.IsImmutableReference(imageRef) {
-		return types.CheckResult{
+		return CheckResult{
 			ContainerID: containerID,
 			CurrentRef:  imageRef,
 			TargetRef:   imageRef,
@@ -80,13 +79,13 @@ func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imag
 	}
 	parsed, err := refs.NormalizeReference(imageRef)
 	if err != nil {
-		return types.CheckResult{
+		return CheckResult{
 			ContainerID: containerID,
 			CurrentRef:  imageRef,
 			TargetRef:   imageRef,
 		}, err
 	}
-	unchanged := types.CheckResult{
+	unchanged := CheckResult{
 		ContainerID: containerID,
 		CurrentRef:  parsed.NormalizedRef,
 		TargetRef:   parsed.NormalizedRef,
@@ -113,7 +112,7 @@ func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imag
 			break
 		}
 		targetRef := parsed.RegistryHost + "/" + parsed.Repository + ":" + candidate.Tag
-		accepted, acceptErr := s.config.TagCandidateFilter.AcceptTag(ctx, types.TagCandidate{
+		accepted, acceptErr := s.config.TagCandidateFilter.AcceptTag(ctx, TagCandidate{
 			CurrentRef: parsed.NormalizedRef,
 			TargetRef:  targetRef,
 			ImageID:    imageID,
@@ -129,7 +128,7 @@ func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imag
 			break
 		}
 	}
-	return types.CheckResult{
+	return CheckResult{
 		ContainerID:     containerID,
 		CurrentRef:      parsed.NormalizedRef,
 		TargetRef:       parsed.RegistryHost + "/" + parsed.Repository + ":" + selected.Tag,
@@ -142,21 +141,21 @@ func (s *Service) selectImageTag(ctx context.Context, containerID, imageID, imag
 
 // CheckContainerUpdate inspects one container and returns its current policy's
 // candidate. It does not write pending records or change Docker resources.
-func (s *Service) CheckContainerUpdate(ctx context.Context, containerID string) (types.CheckResult, error) {
+func (s *Service) CheckContainerUpdate(ctx context.Context, containerID string) (CheckResult, error) {
 	dockerClient, err := s.dockerClient(ctx)
 	if err != nil {
-		return types.CheckResult{}, err
+		return CheckResult{}, err
 	}
 	inspect, err := inspectContainerForAction(ctx, dockerClient, containerID)
 	if err != nil {
-		return types.CheckResult{}, err
+		return CheckResult{}, err
 	}
 	excluded, err := s.excludedContainerSet(ctx, enforceSettingsExclusions)
 	if err != nil {
-		return types.CheckResult{ContainerID: cmp.Or(inspect.ID, containerID)}, err
+		return CheckResult{ContainerID: cmp.Or(inspect.ID, containerID)}, err
 	}
 	if reason := s.containerEligibility(inspect, excluded, enforceSettingsExclusions); reason != "" {
-		return types.CheckResult{ContainerID: cmp.Or(inspect.ID, containerID), Reason: reason}, nil
+		return CheckResult{ContainerID: cmp.Or(inspect.ID, containerID), Reason: reason}, nil
 	}
 	imageRef, inspectedImage := resolveContainerImageRef(ctx, dockerClient, "", inspect)
 	result, err := s.selectImageTag(ctx, inspect.ID, inspect.Image, cmp.Or(imageRef, inspect.Config.Image), s.config.LabelPolicy.TagPolicy(inspect.Config.Labels))
@@ -180,7 +179,7 @@ func (s *Service) CheckContainerUpdate(ctx context.Context, containerID string) 
 		return result, err
 	}
 	localDigests := digestcheck.RepoDigests(inspectedImage.RepoDigests, result.CurrentRef)
-	return types.CheckResult{
+	return CheckResult{
 		ContainerID:    result.ContainerID,
 		CurrentRef:     result.CurrentRef,
 		TargetRef:      result.TargetRef,

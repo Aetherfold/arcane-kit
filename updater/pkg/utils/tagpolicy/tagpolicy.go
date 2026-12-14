@@ -11,10 +11,18 @@ import (
 
 	"kit.getarcane.app/semver"
 	"kit.getarcane.app/updater/refs"
-	"kit.getarcane.app/updater/types"
 )
 
 type (
+	// Policy controls image updates. The zero policy follows the current tag's digest; a constraint or
+	// tag pattern, or strategy auto, selects tag updates for stable semantic versions;
+	// strategy tag, a constraint or a tag pattern also accept partial versions such as 18.6.
+	Policy struct {
+		Strategy   string `json:"strategy,omitempty"`
+		Constraint string `json:"constraint,omitempty"`
+		TagPattern string `json:"tagPattern,omitempty"`
+	}
+
 	// Candidate is an eligible newer tag and its parsed semantic version string.
 	Candidate struct {
 		Tag     string
@@ -38,10 +46,10 @@ type (
 // Resolve validates policy and picks its strategy: digest unless a constraint or tag pattern is set,
 // while auto follows stable complete semantic versions and uses digests for other tags. Strategy tag,
 // a constraint or a tag pattern also accept partial versions such as 18.6.
-func Resolve(imageRef string, policy types.Policy) (types.Policy, error) {
+func Resolve(imageRef string, policy Policy) (Policy, error) {
 	strategy := strings.TrimSpace(policy.Strategy)
 	if refs.IsImmutableReference(imageRef) || strategy == "digest" {
-		return types.Policy{
+		return Policy{
 			Strategy:   "digest",
 			Constraint: policy.Constraint,
 			TagPattern: policy.TagPattern,
@@ -58,14 +66,14 @@ func Resolve(imageRef string, policy types.Policy) (types.Policy, error) {
 	}
 	version, parseErr := (compiledPolicy{versionSubexp: -1}).parse(parsed.Tag)
 	if policy.Constraint == "" && policy.TagPattern == "" && (strategy == "" || (strategy == "auto" && (parseErr != nil || version.Prerelease() != ""))) {
-		return types.Policy{
+		return Policy{
 			Strategy:   "digest",
 			Constraint: policy.Constraint,
 			TagPattern: policy.TagPattern,
 		}, nil //nolint:nilerr // Non-version tags intentionally select digest updates in auto mode.
 	}
 	_, _, err = compileAndParseCurrent(parsed.Tag, policy)
-	return types.Policy{
+	return Policy{
 		Strategy:   "tag",
 		Constraint: policy.Constraint,
 		TagPattern: policy.TagPattern,
@@ -74,7 +82,7 @@ func Resolve(imageRef string, policy types.Policy) (types.Policy, error) {
 
 // Candidates returns current's parsed semantic version and all eligible newer tags in descending
 // preference order (highest version first, then lexically smallest tag), deduplicated by tag name.
-func Candidates(current string, tags []string, policy types.Policy) (string, []Candidate, error) {
+func Candidates(current string, tags []string, policy Policy) (string, []Candidate, error) {
 	compiled, currentVersion, err := compileAndParseCurrent(current, policy)
 	if err != nil {
 		return "", nil, err
@@ -105,7 +113,7 @@ func Candidates(current string, tags []string, policy types.Policy) (string, []C
 
 // Select returns the highest eligible newer tag, or current when none qualifies.
 // Equal candidate versions are resolved using the lexically smallest tag.
-func Select(current string, tags []string, policy types.Policy) (string, error) {
+func Select(current string, tags []string, policy Policy) (string, error) {
 	compiled, currentVersion, err := compileAndParseCurrent(current, policy)
 	if err != nil {
 		return "", err
@@ -125,7 +133,7 @@ func Select(current string, tags []string, policy types.Policy) (string, error) 
 }
 
 // Version extracts and parses a tag's semantic version.
-func Version(tag string, policy types.Policy) (string, error) {
+func Version(tag string, policy Policy) (string, error) {
 	compiled, err := compile(policy)
 	if err != nil {
 		return "", err
@@ -137,7 +145,7 @@ func Version(tag string, policy types.Policy) (string, error) {
 	return display(version), nil
 }
 
-func compileAndParseCurrent(current string, policy types.Policy) (compiledPolicy, semver.Version, error) {
+func compileAndParseCurrent(current string, policy Policy) (compiledPolicy, semver.Version, error) {
 	compiled, err := compile(policy)
 	if err != nil {
 		return compiledPolicy{}, semver.Version{}, err
@@ -152,7 +160,7 @@ func compileAndParseCurrent(current string, policy types.Policy) (compiledPolicy
 	return compiled, currentVersion, nil
 }
 
-func compile(policy types.Policy) (compiledPolicy, error) {
+func compile(policy Policy) (compiledPolicy, error) {
 	compiled := compiledPolicy{
 		versionSubexp: -1,
 		partial:       strings.TrimSpace(policy.Strategy) == "tag" || policy.Constraint != "" || policy.TagPattern != "",
