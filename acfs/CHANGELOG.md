@@ -1,3 +1,17 @@
+## acfs/v0.11.0
+
+### New features
+
+* expose public types directly from the root package([e15f0f0](https://github.com/getarcaneapp/kit/commit/e15f0f04de0108dc10edfe0b0539af1a0472bce7) by @kmendell)
+
+### Other
+
+* standardize import aliases([10caf5b](https://github.com/getarcaneapp/kit/commit/10caf5b854dc1bcd95188b09c406a8bc4a189868) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/acfs/v0.10.6...acfs/v0.11.0
+
 ## acfs/v0.10.6
 
 ### Bug fixes
