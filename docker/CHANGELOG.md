@@ -1,3 +1,22 @@
+## docker/v0.4.0
+
+### New features
+
+* expose public types directly from the root package([06ad239](https://github.com/getarcaneapp/kit/commit/06ad239e3ae05d578aa275a93335a4105aa9ad20) by @kmendell)
+
+### Bug fixes
+
+* bump dependencies([26cf381](https://github.com/getarcaneapp/kit/commit/26cf381290096eead565587e37e816bae8f75b1b) by @kmendell)
+
+### Other
+
+* switch test assertions to go-openapi/testify v2([c1abb0a](https://github.com/getarcaneapp/kit/commit/c1abb0aecc5f21a10e08cf8bcaafc91dc21f9c4a) by @kmendell)
+* standardize import aliases([681eab7](https://github.com/getarcaneapp/kit/commit/681eab7f58249bec8c0632f79435906d79a448f8) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/v0.3.8...docker/v0.4.0
+
 ## docker/v0.3.8
 
 ### Bug fixes
