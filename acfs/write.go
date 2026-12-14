@@ -15,7 +15,7 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 type (
@@ -141,7 +141,7 @@ func (r Root) Write(ctx context.Context, logicalPath string, data []byte, option
 	}()
 	parent, base, err := mutation.openResolvedParent(relativePath, func(target string) error {
 		if options.InPlace {
-			return fmt.Errorf("inspect %q: %w", kitfs.LogicalPath(target), &fs.PathError{
+			return fmt.Errorf("inspect %q: %w", kitFS.LogicalPath(target), &fs.PathError{
 				Op:   "statat",
 				Path: target,
 				Err:  syscall.ENOTDIR,
@@ -298,7 +298,7 @@ func (r Root) WriteAt(ctx context.Context, logicalPath string, offset int64, dat
 
 	file, err := parent.OpenFile(path.Base(resolvedPath), os.O_WRONLY, 0)
 	if err != nil {
-		return fmt.Errorf("open %q: %w", kitfs.LogicalPath(resolvedPath), err)
+		return fmt.Errorf("open %q: %w", kitFS.LogicalPath(resolvedPath), err)
 	}
 	return writeAtAndClose(file, logicalPath, offset, data)
 }
@@ -325,7 +325,7 @@ func writeAtAndClose(file *os.File, displayPath string, offset int64, data []byt
 }
 
 func normalizeRootPath(logicalPath string) (string, error) {
-	relativePath, err := kitfs.NormalizeLogicalPath(logicalPath)
+	relativePath, err := kitFS.NormalizeLogicalPath(logicalPath)
 	if err != nil {
 		return "", err
 	}

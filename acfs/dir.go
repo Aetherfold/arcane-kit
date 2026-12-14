@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 // A dir is opened inside the root without following links, so a mutation naming
@@ -126,7 +126,7 @@ func (d *dir) display(name string) string {
 	if d.host != "" {
 		return filepath.Join(d.host, name)
 	}
-	return kitfs.LogicalPath(path.Join(d.path, name))
+	return kitFS.LogicalPath(path.Join(d.path, name))
 }
 
 // errorPath renders name in d for *fs.PathError and *os.LinkError, as os.Root does.

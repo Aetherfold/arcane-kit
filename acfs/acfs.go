@@ -14,8 +14,7 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 type (
@@ -170,7 +169,7 @@ func (r Root) Stat(ctx context.Context, logicalPath string, options StatOptions)
 		return Entry{}, err
 	}
 	if info, ok := statWithoutLinks(r.Path, relativePath); ok {
-		return newEntry(path.Base(relativePath), kitfs.LogicalPath(relativePath), kitfs.FormatMode(info.Mode()), "", info), nil
+		return newEntry(path.Base(relativePath), kitFS.LogicalPath(relativePath), kitFS.FormatMode(info.Mode()), "", info), nil
 	}
 
 	root, err := os.OpenRoot(r.Path)
@@ -196,7 +195,7 @@ func (r Root) Stat(ctx context.Context, logicalPath string, options StatOptions)
 	if err != nil {
 		return Entry{}, err
 	}
-	return newEntry(kit.Ternary(resolvedPath == ".", "/", path.Base(resolvedPath)), kitfs.LogicalPath(resolvedPath), kitfs.FormatMode(info.Mode()), linkTarget, info), nil
+	return newEntry(kit.Ternary(resolvedPath == ".", "/", path.Base(resolvedPath)), kitFS.LogicalPath(resolvedPath), kitFS.FormatMode(info.Mode()), linkTarget, info), nil
 }
 
 // Exists reports whether a root-confined path exists; a dangling final link

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 const (
@@ -257,7 +257,7 @@ func applyRename(mutation *mutationRoot, sourcePath, targetPath string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("%w: %s", ErrSymlink, kitfs.LogicalPath(source))
+		return fmt.Errorf("%w: %s", ErrSymlink, kitFS.LogicalPath(source))
 	}
 	targetParent, targetBase, err := mutation.openParent(target, false)
 	if err != nil {

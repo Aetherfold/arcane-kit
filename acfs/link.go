@@ -12,7 +12,7 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 // Symlink creates a root-confined symbolic link whose target must stay inside the
@@ -70,7 +70,7 @@ func (r Root) Symlink(ctx context.Context, target, linkPath string) (retErr erro
 	}()
 	current, err := mutation.top.openDir(parent.path, dirOptions{})
 	if err != nil {
-		return fmt.Errorf("symlink %q: %w: %s moved: %w", linkPath, ErrOutsideRoot, kitfs.LogicalPath(parent.path), err)
+		return fmt.Errorf("symlink %q: %w: %s moved: %w", linkPath, ErrOutsideRoot, kitFS.LogicalPath(parent.path), err)
 	}
 	defer func() {
 		_ = current.Close()
@@ -80,7 +80,7 @@ func (r Root) Symlink(ctx context.Context, target, linkPath string) (retErr erro
 		return fmt.Errorf("symlink %q: %w", linkPath, err)
 	}
 	if !same {
-		return fmt.Errorf("symlink %q: %w: %s moved", linkPath, ErrOutsideRoot, kitfs.LogicalPath(parent.path))
+		return fmt.Errorf("symlink %q: %w: %s moved", linkPath, ErrOutsideRoot, kitFS.LogicalPath(parent.path))
 	}
 	return nil
 }
@@ -112,7 +112,7 @@ func confinedLinkTarget(root *os.Root, parent, target string) (string, error) {
 				prefix := path.Join(walked...)
 				info, err := root.Lstat(prefix)
 				if err == nil && info.Mode()&os.ModeSymlink != 0 {
-					return "", fmt.Errorf("symlink target %q: %w: \"..\" follows symbolic link %q", target, ErrInvalidPath, kitfs.LogicalPath(prefix))
+					return "", fmt.Errorf("symlink target %q: %w: \"..\" follows symbolic link %q", target, ErrInvalidPath, kitFS.LogicalPath(prefix))
 				}
 				walked = walked[:len(walked)-1]
 			default:

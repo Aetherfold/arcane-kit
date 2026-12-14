@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 type (
@@ -52,7 +52,7 @@ func (r Root) LogicalPath(absPath string) (string, error) {
 	if !filepath.IsLocal(relative) {
 		return "", fmt.Errorf("%w: %q is outside %q", ErrOutsideRoot, absPath, r.Path)
 	}
-	return kitfs.LogicalPath(filepath.ToSlash(relative)), nil
+	return kitFS.LogicalPath(filepath.ToSlash(relative)), nil
 }
 
 // resolvePath resolves relativePath through links inside root, returning the
@@ -102,7 +102,7 @@ func resolvePath(root *os.Root, relativePath string, options resolveOptions) (st
 			}
 		}
 		if err != nil {
-			return "", nil, fmt.Errorf("lstat %q: %w", kitfs.LogicalPath(candidate), err)
+			return "", nil, fmt.Errorf("lstat %q: %w", kitFS.LogicalPath(candidate), err)
 		}
 
 		if info.Mode()&os.ModeSymlink == 0 || (len(pending) == 0 && !options.FollowFinal) {
@@ -117,7 +117,7 @@ func resolvePath(root *os.Root, relativePath string, options resolveOptions) (st
 
 		target, err := root.Readlink(candidate)
 		if err != nil {
-			return "", nil, fmt.Errorf("readlink %q: %w", kitfs.LogicalPath(candidate), err)
+			return "", nil, fmt.Errorf("readlink %q: %w", kitFS.LogicalPath(candidate), err)
 		}
 		info = nil
 
@@ -126,17 +126,17 @@ func resolvePath(root *os.Root, relativePath string, options resolveOptions) (st
 			case filepath.Clean(root.Name()) == filepath.VolumeName(root.Name())+string(filepath.Separator):
 				relativeTarget, relErr := filepath.Rel(root.Name(), target)
 				if relErr != nil {
-					return "", nil, fmt.Errorf("%w: symlink %q targets %q", ErrOutsideRoot, kitfs.LogicalPath(candidate), target)
+					return "", nil, fmt.Errorf("%w: symlink %q targets %q", ErrOutsideRoot, kitFS.LogicalPath(candidate), target)
 				}
 				target = filepath.ToSlash(relativeTarget)
 			case options.HostEquivalent:
-				return "", nil, fmt.Errorf("%w: symlink %q targets host path %q", ErrOutsideRoot, kitfs.LogicalPath(candidate), target)
+				return "", nil, fmt.Errorf("%w: symlink %q targets host path %q", ErrOutsideRoot, kitFS.LogicalPath(candidate), target)
 			case target == logicalVolumeRoot:
 				target = ""
 			case strings.HasPrefix(target, logicalVolumeRoot+"/"):
 				target = strings.TrimPrefix(target, logicalVolumeRoot+"/")
 			default:
-				return "", nil, fmt.Errorf("%w: symlink %q targets %q", ErrOutsideRoot, kitfs.LogicalPath(candidate), target)
+				return "", nil, fmt.Errorf("%w: symlink %q targets %q", ErrOutsideRoot, kitFS.LogicalPath(candidate), target)
 			}
 			resolved = resolved[:0]
 		}

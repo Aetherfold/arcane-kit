@@ -9,8 +9,7 @@ import (
 	"path/filepath"
 
 	"kit.getarcane.app"
-
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 // ListEach visits the children of a host directory in name order, bounded by
@@ -96,7 +95,7 @@ func (Host) Stat(ctx context.Context, hostPath string, options StatOptions) (Ent
 	if err != nil {
 		return Entry{}, err
 	}
-	return newEntry(filepath.Base(entryPath), entryPath, kitfs.FormatMode(info.Mode()), linkTarget, info), nil
+	return newEntry(filepath.Base(entryPath), entryPath, kitFS.FormatMode(info.Mode()), linkTarget, info), nil
 }
 
 // Exists reports whether a host path exists. A missing target is not an error.

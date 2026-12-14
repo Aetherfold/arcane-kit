@@ -9,7 +9,7 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 type (
@@ -92,7 +92,7 @@ func (r Root) openRead(ctx context.Context, logicalPath string) (*os.File, int64
 	if info == nil {
 		info, err = root.Stat(resolvedPath)
 		if err != nil {
-			return nil, 0, fmt.Errorf("stat %q: %w", kitfs.LogicalPath(resolvedPath), err)
+			return nil, 0, fmt.Errorf("stat %q: %w", kitFS.LogicalPath(resolvedPath), err)
 		}
 	}
 	if info.IsDir() {
@@ -104,12 +104,12 @@ func (r Root) openRead(ctx context.Context, logicalPath string) (*os.File, int64
 
 	file, err := root.OpenFile(resolvedPath, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, 0, fmt.Errorf("open %q: %w", kitfs.LogicalPath(resolvedPath), err)
+		return nil, 0, fmt.Errorf("open %q: %w", kitFS.LogicalPath(resolvedPath), err)
 	}
 	info, err = file.Stat()
 	if err != nil {
 		_ = file.Close()
-		return nil, 0, fmt.Errorf("stat %q: %w", kitfs.LogicalPath(resolvedPath), err)
+		return nil, 0, fmt.Errorf("stat %q: %w", kitFS.LogicalPath(resolvedPath), err)
 	}
 	if !info.Mode().IsRegular() {
 		_ = file.Close()

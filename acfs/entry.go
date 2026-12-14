@@ -10,8 +10,7 @@ import (
 	"time"
 
 	"kit.getarcane.app"
-
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 func newEntry(name, logicalPath, mode, linkTarget string, info os.FileInfo) Entry {
@@ -45,7 +44,7 @@ func entryLinkTarget(directory *os.Root, name, relativePath string, info os.File
 		if name != relativePath {
 			err = rootPathError("readlinkat", relativePath, err)
 		}
-		return "", fmt.Errorf("readlink %q: %w", kit.Ternary(host, relativePath, kitfs.LogicalPath(relativePath)), err)
+		return "", fmt.Errorf("readlink %q: %w", kit.Ternary(host, relativePath, kitFS.LogicalPath(relativePath)), err)
 	}
 	switch {
 	case host:
@@ -89,7 +88,7 @@ func visitChildren(ctx context.Context, directory *os.Root, names []string, path
 			return count, err
 		}
 		if modeText == "" || info.Mode() != lastMode {
-			lastMode, modeText = info.Mode(), kitfs.FormatMode(info.Mode())
+			lastMode, modeText = info.Mode(), kitFS.FormatMode(info.Mode())
 		}
 
 		err = visit(newEntry(name, logicalPath, modeText, linkTarget, info))

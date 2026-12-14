@@ -3,12 +3,12 @@ package acfs
 import (
 	"errors"
 
-	kitfs "kit.getarcane.app/fs"
+	kitFS "kit.getarcane.app/fs"
 )
 
 var (
 	// ErrInvalidPath indicates that a logical workspace path is malformed.
-	ErrInvalidPath = kitfs.ErrInvalidPath
+	ErrInvalidPath = kitFS.ErrInvalidPath
 	// ErrOutsideRoot indicates that a path or symlink escapes the workspace root.
 	ErrOutsideRoot = errors.New("path escapes workspace root")
 	// ErrSymlinkLoop indicates that symlink resolution exceeded its safe limit.
