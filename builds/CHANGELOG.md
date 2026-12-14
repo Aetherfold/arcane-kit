@@ -1,3 +1,22 @@
+## builds/v0.7.0
+
+### New features
+
+* expose public types and errors directly from the api package([06c6ce3](https://github.com/getarcaneapp/kit/commit/06c6ce323edf84e8ac6b06d6e1d65115b427afbd) by @kmendell)
+
+### Bug fixes
+
+* bump dependencies([bce06b0](https://github.com/getarcaneapp/kit/commit/bce06b095b59244a19304fcdaacd55e46d70a843) by @kmendell)
+
+### Other
+
+* switch test assertions to go-openapi/testify v2([c1abb0a](https://github.com/getarcaneapp/kit/commit/c1abb0aecc5f21a10e08cf8bcaafc91dc21f9c4a) by @kmendell)
+* standardize import aliases([4eaa661](https://github.com/getarcaneapp/kit/commit/4eaa661a3d7a7fde8530366657db469421b70609) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/builds/v0.6.5...builds/v0.7.0
+
 ## builds/v0.6.5
 
 ### Bug fixes
