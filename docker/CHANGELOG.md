@@ -1,3 +1,13 @@
+## docker/v0.4.1
+
+### Other
+
+* use kit.Option for cached volume usage([eef47a6](https://github.com/getarcaneapp/kit/commit/eef47a6d74e0c6426cce2543b789ee5ad0f91ed5) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/v0.4.0...docker/v0.4.1
+
 ## docker/v0.4.0
 
 ### New features
