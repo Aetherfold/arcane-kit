@@ -13,7 +13,6 @@ import (
 	mobyMount "github.com/moby/moby/api/types/mount"
 	mobyVolume "github.com/moby/moby/api/types/volume"
 	mobyClient "github.com/moby/moby/client"
-	"github.com/samber/mo"
 
 	"kit.getarcane.app"
 	"kit.getarcane.app/cache"
@@ -111,9 +110,9 @@ func (c *VolumeUsageCache) Get(ctx context.Context, dockerClient *mobyClient.Cli
 
 // GetStaleWhileRevalidate returns immediately with any cached snapshot and
 // starts a bounded refresh when the snapshot is stale or missing.
-func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerClient *mobyClient.Client) mo.Option[[]mobyVolume.Volume] {
+func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerClient *mobyClient.Client) kit.Option[[]mobyVolume.Volume] {
 	if dockerClient == nil {
-		return mo.None[[]mobyVolume.Volume]()
+		return kit.None[[]mobyVolume.Volume]()
 	}
 
 	key := volumeUsageCacheKey(dockerClient)
@@ -125,7 +124,7 @@ func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerCl
 			"volumeCount", len(fresh),
 			"refreshRequested", false,
 		)
-		return mo.Some(fresh)
+		return kit.Some(fresh)
 	}
 	c.logger.DebugContext(ctx, "volume usage cache lookup",
 		"dockerHost", key,
@@ -141,9 +140,9 @@ func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerCl
 		}
 	}()
 	if !found {
-		return mo.None[[]mobyVolume.Volume]()
+		return kit.None[[]mobyVolume.Volume]()
 	}
-	return mo.Some(cached)
+	return kit.Some(cached)
 }
 
 // Invalidate removes cached usage data for the Docker daemon used by dockerClient.
