@@ -1,3 +1,21 @@
+## updater/v0.15.0
+
+### New features
+
+* expose public types directly from the root package([75c4b56](https://github.com/getarcaneapp/kit/commit/75c4b56507a09d78192d10e456c9b76df81a39c1) by @kmendell)
+
+### Bug fixes
+
+* bump dependencies([504703b](https://github.com/getarcaneapp/kit/commit/504703bfc7389bcc50e0d41b115ec889cee715b7) by @kmendell)
+
+### Other
+
+* standardize import aliases([5f9d749](https://github.com/getarcaneapp/kit/commit/5f9d749d1a7137aeee54b6d00ad7365643ef4833) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/updater/v0.14.7...updater/v0.15.0
+
 ## updater/v0.14.7
 
 ### Bug fixes
