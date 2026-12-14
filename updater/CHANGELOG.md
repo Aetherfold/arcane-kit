@@ -1,3 +1,9 @@
+## updater/v0.15.1
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/updater/v0.15.0...updater/v0.15.1
+
 ## updater/v0.15.0
 
 ### New features
