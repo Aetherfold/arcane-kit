@@ -11,8 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 func TestListAndStat(t *testing.T) {
@@ -79,7 +77,7 @@ func TestListAndStat(t *testing.T) {
 		t.Errorf("unexpected named pipe: %#v", namedPipe)
 	}
 
-	stat, err := Root{Path: root}.Stat(t.Context(), "/relative-link", acfstypes.StatOptions{})
+	stat, err := Root{Path: root}.Stat(t.Context(), "/relative-link", StatOptions{})
 	if err != nil {
 		t.Fatalf("Stat: %v", err)
 	}
@@ -156,7 +154,7 @@ func TestReadToResolvesOnlyInternalSymlinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = Root{Path: root}.Stat(t.Context(), "/env", acfstypes.StatOptions{FollowFinal: true})
+	_, err = Root{Path: root}.Stat(t.Context(), "/env", StatOptions{FollowFinal: true})
 	if !errors.Is(err, ErrOutsideRoot) {
 		t.Fatalf("Stat external env = %v, want ErrOutsideRoot", err)
 	}
@@ -165,7 +163,7 @@ func TestReadToResolvesOnlyInternalSymlinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolvedEnv, err := Root{Path: volumeRoot}.Stat(t.Context(), logicalEnv, acfstypes.StatOptions{FollowFinal: true})
+	resolvedEnv, err := Root{Path: volumeRoot}.Stat(t.Context(), logicalEnv, StatOptions{FollowFinal: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +173,7 @@ func TestReadToResolvesOnlyInternalSymlinks(t *testing.T) {
 	}
 }
 
-func findEntry(t *testing.T, entries []acfstypes.Entry, name string) acfstypes.Entry {
+func findEntry(t *testing.T, entries []Entry, name string) Entry {
 	t.Helper()
 	for _, entry := range entries {
 		if entry.Name == name {
@@ -183,7 +181,7 @@ func findEntry(t *testing.T, entries []acfstypes.Entry, name string) acfstypes.E
 		}
 	}
 	t.Fatalf("entry %q not found in %#v", name, entries)
-	return acfstypes.Entry{}
+	return Entry{}
 }
 
 func TestEntryIdentity(t *testing.T) {
@@ -199,7 +197,7 @@ func TestEntryIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	stat := info.Sys().(*syscall.Stat_t)
-	want := acfstypes.Entry{
+	want := Entry{
 		Device: uint64(int64(stat.Dev)),
 		Inode:  stat.Ino,
 		UID:    int(stat.Uid),
@@ -207,11 +205,11 @@ func TestEntryIdentity(t *testing.T) {
 	}
 
 	ctx := t.Context()
-	rootEntry, err := Root{Path: dir}.Stat(ctx, "/file", acfstypes.StatOptions{})
+	rootEntry, err := Root{Path: dir}.Stat(ctx, "/file", StatOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	hostEntry, err := Host{}.Stat(ctx, filepath.Join(dir, "file"), acfstypes.StatOptions{})
+	hostEntry, err := Host{}.Stat(ctx, filepath.Join(dir, "file"), StatOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +217,7 @@ func TestEntryIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, entry := range map[string]acfstypes.Entry{
+	for name, entry := range map[string]Entry{
 		"Root.Stat":     rootEntry,
 		"Host.Stat":     hostEntry,
 		"List file":     findEntry(t, listed, "file"),
@@ -230,7 +228,7 @@ func TestEntryIdentity(t *testing.T) {
 				name, entry.Device, entry.Inode, entry.UID, entry.GID, want.Device, want.Inode, want.UID, want.GID)
 		}
 	}
-	directory, err := Root{Path: dir}.Stat(ctx, "/", acfstypes.StatOptions{})
+	directory, err := Root{Path: dir}.Stat(ctx, "/", StatOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

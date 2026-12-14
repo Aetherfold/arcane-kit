@@ -5,17 +5,15 @@ import (
 	"io"
 	"os"
 	"time"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 type (
 	// FS is the operation set shared by Root and Host. Copy, mirror, and Apply are
 	// Root-only; Host has CopyDir and MirrorDir.
 	FS interface {
-		List(ctx context.Context, path string) ([]acfstypes.Entry, error)
-		ListEach(ctx context.Context, path string, options acfstypes.ListOptions, visit func(acfstypes.Entry) error) (acfstypes.ListResult, error)
-		Stat(ctx context.Context, path string, options acfstypes.StatOptions) (acfstypes.Entry, error)
+		List(ctx context.Context, path string) ([]Entry, error)
+		ListEach(ctx context.Context, path string, options ListOptions, visit func(Entry) error) (ListResult, error)
+		Stat(ctx context.Context, path string, options StatOptions) (Entry, error)
 		Exists(ctx context.Context, path string) (bool, error)
 
 		OpenRead(ctx context.Context, path string, maxBytes int64) (io.ReadCloser, int64, error)

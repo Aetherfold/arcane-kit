@@ -9,48 +9,48 @@ import (
 	"path/filepath"
 
 	"kit.getarcane.app"
-	acfstypes "kit.getarcane.app/acfs/types"
+
 	kitfs "kit.getarcane.app/fs"
 )
 
 // ListEach visits the children of a host directory in name order, bounded by
 // options like Root.ListEach.
-func (Host) ListEach(ctx context.Context, hostPath string, options acfstypes.ListOptions, visit func(acfstypes.Entry) error) (acfstypes.ListResult, error) {
+func (Host) ListEach(ctx context.Context, hostPath string, options ListOptions, visit func(Entry) error) (ListResult, error) {
 	if visit == nil {
-		return acfstypes.ListResult{}, errors.New("visit callback is required")
+		return ListResult{}, errors.New("visit callback is required")
 	}
 	if options.MaxEntries < 0 {
-		return acfstypes.ListResult{}, errors.New("list limit must be non-negative")
+		return ListResult{}, errors.New("list limit must be non-negative")
 	}
 	if err := ctx.Err(); err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 	directoryPath, err := cleanHostPath(hostPath)
 	if err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	// os.Root only stats children relative to the descriptor; nothing is confined.
 	directory, err := os.OpenRoot(directoryPath)
 	if err != nil {
-		return acfstypes.ListResult{}, fmt.Errorf("open directory %q: %w", directoryPath, err)
+		return ListResult{}, fmt.Errorf("open directory %q: %w", directoryPath, err)
 	}
 	defer func() {
 		_ = directory.Close()
 	}()
 	names, truncated, err := readDirectory(ctx, directory, ".", directoryPath, options.MaxEntries)
 	if err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	count, err := visitChildren(ctx, directory, names, kit.Ternary(filepath.Dir(directoryPath) == directoryPath, directoryPath, directoryPath+string(filepath.Separator)), true, visit)
-	return acfstypes.ListResult{Count: count, Truncated: truncated}, err
+	return ListResult{Count: count, Truncated: truncated}, err
 }
 
 // List returns the direct children of a host directory.
-func (h Host) List(ctx context.Context, hostPath string) ([]acfstypes.Entry, error) {
-	entries := make([]acfstypes.Entry, 0)
-	_, err := h.ListEach(ctx, hostPath, acfstypes.ListOptions{}, func(entry acfstypes.Entry) error {
+func (h Host) List(ctx context.Context, hostPath string) ([]Entry, error) {
+	entries := make([]Entry, 0)
+	_, err := h.ListEach(ctx, hostPath, ListOptions{}, func(entry Entry) error {
 		entries = append(entries, entry)
 		return nil
 	})
@@ -74,34 +74,34 @@ func hostLinkTarget(entryPath string, info os.FileInfo) (string, error) {
 
 // Stat returns metadata for a host path, following symbolic links only with
 // options.FollowFinal.
-func (Host) Stat(ctx context.Context, hostPath string, options acfstypes.StatOptions) (acfstypes.Entry, error) {
+func (Host) Stat(ctx context.Context, hostPath string, options StatOptions) (Entry, error) {
 	if err := ctx.Err(); err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	entryPath, err := cleanHostPath(hostPath)
 	if err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	if options.FollowFinal {
 		entryPath, err = filepath.EvalSymlinks(entryPath)
 		if err != nil {
-			return acfstypes.Entry{}, fmt.Errorf("stat %q: %w", hostPath, err)
+			return Entry{}, fmt.Errorf("stat %q: %w", hostPath, err)
 		}
 	}
 	info, err := os.Lstat(entryPath)
 	if err != nil {
-		return acfstypes.Entry{}, fmt.Errorf("stat %q: %w", entryPath, err)
+		return Entry{}, fmt.Errorf("stat %q: %w", entryPath, err)
 	}
 	linkTarget, err := hostLinkTarget(entryPath, info)
 	if err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	return newEntry(filepath.Base(entryPath), entryPath, kitfs.FormatMode(info.Mode()), linkTarget, info), nil
 }
 
 // Exists reports whether a host path exists. A missing target is not an error.
 func (h Host) Exists(ctx context.Context, hostPath string) (bool, error) {
-	if _, err := h.Stat(ctx, hostPath, acfstypes.StatOptions{}); err != nil {
+	if _, err := h.Stat(ctx, hostPath, StatOptions{}); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return false, nil
 		}

@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 type (
@@ -87,7 +85,7 @@ func mustEvalSymlinks(dir string) string {
 	return resolved
 }
 
-func describeEntry(dir string, entry acfstypes.Entry) string {
+func describeEntry(dir string, entry Entry) string {
 	return fmt.Sprintf("%s path=%s mode=%s size=%d dir=%t link=%t target=%q",
 		entry.Name, normalizeEntryPath(dir, entry.Path), entry.Mode, entry.Size, entry.IsDirectory, entry.IsSymlink, entry.LinkTarget)
 }
@@ -101,7 +99,7 @@ func runConformanceScript(t *testing.T, dir string, filesystem testFS) []string 
 	record := func(step, result string, err error) {
 		results = append(results, fmt.Sprintf("%s: %s [%s]", step, result, classifyError(err)))
 	}
-	entries := func(list []acfstypes.Entry) string {
+	entries := func(list []Entry) string {
 		described := make([]string, 0, len(list))
 		for _, entry := range list {
 			described = append(described, describeEntry(dir, entry))
@@ -128,15 +126,15 @@ func runConformanceScript(t *testing.T, dir string, filesystem testFS) []string 
 	_, err = filesystem.fs.ReadFile(ctx, filesystem.path("/missing"))
 	record("readfile-missing", "", err)
 
-	entry, err := filesystem.fs.Stat(ctx, filesystem.path("/a/b/file"), acfstypes.StatOptions{})
+	entry, err := filesystem.fs.Stat(ctx, filesystem.path("/a/b/file"), StatOptions{})
 	record("stat", describeEntry(dir, entry), err)
-	_, err = filesystem.fs.Stat(ctx, filesystem.path("/missing"), acfstypes.StatOptions{})
+	_, err = filesystem.fs.Stat(ctx, filesystem.path("/missing"), StatOptions{})
 	record("stat-missing", "", err)
 
 	record("symlink", "", errors.Join(os.Symlink("b/file", filepath.Join(dir, "a", "link"))))
-	entry, err = filesystem.fs.Stat(ctx, filesystem.path("/a/link"), acfstypes.StatOptions{})
+	entry, err = filesystem.fs.Stat(ctx, filesystem.path("/a/link"), StatOptions{})
 	record("stat-link", describeEntry(dir, entry), err)
-	entry, err = filesystem.fs.Stat(ctx, filesystem.path("/a/link"), acfstypes.StatOptions{FollowFinal: true})
+	entry, err = filesystem.fs.Stat(ctx, filesystem.path("/a/link"), StatOptions{FollowFinal: true})
 	record("stat-link-follow", describeEntry(dir, entry), err)
 	content, err = filesystem.fs.ReadFile(ctx, filesystem.path("/a/link"))
 	record("readfile-link", string(content), err)

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"testing"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 func TestStreamHeader(t *testing.T) {
@@ -16,7 +14,7 @@ func TestStreamHeader(t *testing.T) {
 	if err := WriteStreamHeader(&destination, payloadLength); err != nil {
 		t.Fatal(err)
 	}
-	want := []byte{'A', 'R', 'C', 'W', byte(acfstypes.ProtocolVersion), 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}
+	want := []byte{'A', 'R', 'C', 'W', byte(ProtocolVersion), 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}
 	if !bytes.Equal(destination.Bytes(), want) {
 		t.Fatalf("header = %v, want %v", destination.Bytes(), want)
 	}
@@ -34,7 +32,7 @@ func TestReadStreamHeaderRejectsInvalidHeaders(t *testing.T) {
 
 	valid := make([]byte, StreamHeaderSize)
 	copy(valid, "ARCW")
-	valid[4] = byte(acfstypes.ProtocolVersion)
+	valid[4] = byte(ProtocolVersion)
 	binary.BigEndian.PutUint64(valid[8:], 42)
 
 	tests := map[string][]byte{

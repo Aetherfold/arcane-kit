@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 func TestHostRejectsInvalidPaths(t *testing.T) {
@@ -24,7 +22,7 @@ func TestHostRejectsInvalidPaths(t *testing.T) {
 			return err
 		},
 		"Stat": func(p string) error {
-			_, err := host.Stat(ctx, p, acfstypes.StatOptions{})
+			_, err := host.Stat(ctx, p, StatOptions{})
 			return err
 		},
 		"Read": func(p string) error {
@@ -215,21 +213,21 @@ func TestHostCopyAndMirrorDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := Host{}.CopyDir(t.Context(), source, destination, acfstypes.CopyOptions{})
+	result, err := Host{}.CopyDir(t.Context(), source, destination, CopyOptions{})
 	if err != nil || result.Copied != 2 {
 		t.Fatalf("CopyDir = %+v, %v; want 2 copied", result, err)
 	}
 	writeFixtureFile(t, filepath.Join(destination, "stale"), "x", 0o600)
-	if err = (Host{}).MirrorDir(t.Context(), source, destination, acfstypes.MirrorOptions{}); err != nil {
+	if err = (Host{}).MirrorDir(t.Context(), source, destination, MirrorOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = os.Stat(filepath.Join(destination, "stale")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("MirrorDir kept stale entry: %v", err)
 	}
-	if _, err = (Host{}).CopyDir(t.Context(), source, filepath.Join(source, "sub", "nested"), acfstypes.CopyOptions{}); err == nil {
+	if _, err = (Host{}).CopyDir(t.Context(), source, filepath.Join(source, "sub", "nested"), CopyOptions{}); err == nil {
 		t.Fatal("CopyDir into its own source succeeded")
 	}
-	if _, err = (Host{}).CopyDir(t.Context(), "relative", destination, acfstypes.CopyOptions{}); !errors.Is(err, ErrInvalidPath) {
+	if _, err = (Host{}).CopyDir(t.Context(), "relative", destination, CopyOptions{}); !errors.Is(err, ErrInvalidPath) {
 		t.Fatalf("CopyDir relative error = %v, want ErrInvalidPath", err)
 	}
 }
@@ -250,7 +248,7 @@ func BenchmarkHostStat(b *testing.B) {
 	target := filepath.Join(root.Path, "project", "config", "compose.yaml")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := (Host{}).Stat(b.Context(), target, acfstypes.StatOptions{}); err != nil {
+		if _, err := (Host{}).Stat(b.Context(), target, StatOptions{}); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -20,7 +20,6 @@ import (
 	"kit.getarcane.app"
 	"kit.getarcane.app/acfs"
 	"kit.getarcane.app/acfs/internal/version"
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 type (
@@ -70,14 +69,14 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 
 	if err != nil {
-		applyErr, ok := errors.AsType[*acfstypes.ApplyError](err)
-		_ = encodeJSON(stderr, acfstypes.ErrorResponse{
+		applyErr, ok := errors.AsType[*acfs.ApplyError](err)
+		_ = encodeJSON(stderr, acfs.ErrorResponse{
 			Code:        errorCode(err),
 			Message:     err.Error(),
 			Operation:   command,
 			Path:        kit.FromPtr(applyErr).Path,
 			ChangeIndex: kit.Ternary(ok, new(kit.FromPtr(applyErr).Index), nil),
-			Version:     acfstypes.ProtocolVersion,
+			Version:     acfs.ProtocolVersion,
 		})
 		return exitFailure
 	}
@@ -144,7 +143,7 @@ func runList(ctx context.Context, args []string, stdout io.Writer) error {
 	var encodedEntry bytes.Buffer
 	entryEncoder := json.NewEncoder(&encodedEntry)
 	entryEncoder.SetEscapeHTML(false)
-	result, err := acfs.Root{Path: values.root}.ListEach(ctx, values.path, acfstypes.ListOptions{MaxEntries: *limit}, func(entry acfstypes.Entry) error {
+	result, err := acfs.Root{Path: values.root}.ListEach(ctx, values.path, acfs.ListOptions{MaxEntries: *limit}, func(entry acfs.Entry) error {
 		separator := kit.Ternary(started, ",", `{"entries":[`)
 		if _, writeErr := io.WriteString(bufferedOutput, separator); writeErr != nil {
 			return fmt.Errorf("write list entry: %w", writeErr)
@@ -170,7 +169,7 @@ func runList(ctx context.Context, args []string, stdout io.Writer) error {
 			return fmt.Errorf("write list prefix: %w", err)
 		}
 	}
-	_, err = fmt.Fprintf(bufferedOutput, `]%s,"version":%d}`+"\n", kit.Ternary(result.Truncated, `,"truncated":true`, ""), acfstypes.ProtocolVersion)
+	_, err = fmt.Fprintf(bufferedOutput, `]%s,"version":%d}`+"\n", kit.Ternary(result.Truncated, `,"truncated":true`, ""), acfs.ProtocolVersion)
 	if err != nil {
 		return fmt.Errorf("write list suffix: %w", err)
 	}
@@ -194,12 +193,12 @@ func runStat(ctx context.Context, args []string, stdout io.Writer) error {
 		return err
 	}
 
-	entry, err := acfs.Root{Path: values.root}.Stat(ctx, values.path, acfstypes.StatOptions{})
+	entry, err := acfs.Root{Path: values.root}.Stat(ctx, values.path, acfs.StatOptions{})
 	if err != nil {
 		return err
 	}
-	return encodeJSON(stdout, acfstypes.StatResponse{
-		Version: acfstypes.ProtocolVersion,
+	return encodeJSON(stdout, acfs.StatResponse{
+		Version: acfs.ProtocolVersion,
 		Entry:   entry,
 	})
 }
@@ -221,20 +220,20 @@ func runWalk(ctx context.Context, args []string, stdout io.Writer) error {
 
 	encoder := json.NewEncoder(stdout)
 	encoder.SetEscapeHTML(false)
-	result, err := acfs.Root{Path: values.root}.Walk(ctx, values.path, acfstypes.WalkOptions{
+	result, err := acfs.Root{Path: values.root}.Walk(ctx, values.path, acfs.WalkOptions{
 		MaxDepth:   *maxDepth,
 		MaxEntries: *maxEntries,
-	}, func(entry acfstypes.Entry) error {
-		return encoder.Encode(acfstypes.WalkRecord{
-			Version: acfstypes.ProtocolVersion,
+	}, func(entry acfs.Entry) error {
+		return encoder.Encode(acfs.WalkRecord{
+			Version: acfs.ProtocolVersion,
 			Entry:   &entry,
 		})
 	})
 	if err != nil {
 		return err
 	}
-	return encoder.Encode(acfstypes.WalkRecord{
-		Version:   acfstypes.ProtocolVersion,
+	return encoder.Encode(acfs.WalkRecord{
+		Version:   acfs.ProtocolVersion,
 		End:       true,
 		Count:     result.Count,
 		Truncated: result.Truncated,
@@ -373,7 +372,7 @@ func runApply(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	decoder := json.NewDecoder(manifestFile)
 	decoder.DisallowUnknownFields()
-	var manifest acfstypes.ApplyManifest
+	var manifest acfs.ApplyManifest
 	decodeErr := decoder.Decode(&manifest)
 	if decodeErr == nil {
 		var extra any
@@ -394,7 +393,7 @@ func runApply(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return encodeJSON(stdout, acfstypes.ApplyResponse{Version: acfstypes.ProtocolVersion, Applied: applied})
+	return encodeJSON(stdout, acfs.ApplyResponse{Version: acfs.ProtocolVersion, Applied: applied})
 }
 
 func runVersion(args []string, stdout io.Writer) error {
@@ -405,41 +404,41 @@ func runVersion(args []string, stdout io.Writer) error {
 	if flags.NArg() != 0 {
 		return errors.New("version does not accept positional arguments")
 	}
-	return encodeJSON(stdout, acfstypes.VersionResponse{
+	return encodeJSON(stdout, acfs.VersionResponse{
 		Version:   version.Version,
 		Revision:  version.Revision,
 		BuildTime: version.BuildTime,
-		Protocol:  acfstypes.ProtocolVersion,
+		Protocol:  acfs.ProtocolVersion,
 	})
 }
 
-func errorCode(err error) acfstypes.ErrorCode {
+func errorCode(err error) acfs.ErrorCode {
 	switch {
 	case errors.Is(err, acfs.ErrInvalidPath):
-		return acfstypes.ErrorInvalidPath
+		return acfs.ErrorInvalidPath
 	case errors.Is(err, acfs.ErrOutsideRoot):
-		return acfstypes.ErrorOutsideRoot
+		return acfs.ErrorOutsideRoot
 	case errors.Is(err, acfs.ErrSymlink):
-		return acfstypes.ErrorSymlink
+		return acfs.ErrorSymlink
 	case errors.Is(err, acfs.ErrSymlinkLoop):
-		return acfstypes.ErrorSymlinkLoop
+		return acfs.ErrorSymlinkLoop
 	case errors.Is(err, fs.ErrNotExist):
-		return acfstypes.ErrorNotFound
+		return acfs.ErrorNotFound
 	case errors.Is(err, acfs.ErrAlreadyExists), errors.Is(err, fs.ErrExist):
-		return acfstypes.ErrorAlreadyExist
+		return acfs.ErrorAlreadyExist
 	case errors.Is(err, acfs.ErrNotDirectory), errors.Is(err, syscall.ENOTDIR):
-		return acfstypes.ErrorNotDirectory
+		return acfs.ErrorNotDirectory
 	case errors.Is(err, acfs.ErrNotFile):
-		return acfstypes.ErrorNotFile
+		return acfs.ErrorNotFile
 	case errors.Is(err, acfs.ErrNotEmpty), errors.Is(err, syscall.ENOTEMPTY):
-		return acfstypes.ErrorNotEmpty
+		return acfs.ErrorNotEmpty
 	case errors.Is(err, acfs.ErrIsDirectory), errors.Is(err, syscall.EISDIR):
-		return acfstypes.ErrorIsDirectory
+		return acfs.ErrorIsDirectory
 	case errors.Is(err, acfs.ErrSizeMismatch):
-		return acfstypes.ErrorSizeMismatch
+		return acfs.ErrorSizeMismatch
 	case errors.Is(err, acfs.ErrRootRemoval):
-		return acfstypes.ErrorRootRemoval
+		return acfs.ErrorRootRemoval
 	default:
-		return acfstypes.ErrorInternal
+		return acfs.ErrorInternal
 	}
 }

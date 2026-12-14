@@ -12,7 +12,6 @@ import (
 	"strings"
 	"syscall"
 
-	acfstypes "kit.getarcane.app/acfs/types"
 	kitfs "kit.getarcane.app/fs"
 )
 
@@ -23,16 +22,16 @@ const (
 
 // Apply performs an ordered batch of root-confined mutations, stopping at the
 // first failure.
-func (r Root) Apply(ctx context.Context, staging Root, manifest acfstypes.ApplyManifest) (int, error) {
+func (r Root) Apply(ctx context.Context, staging Root, manifest ApplyManifest) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if manifest.Version != acfstypes.ProtocolVersion {
+	if manifest.Version != ProtocolVersion {
 		return 0, fmt.Errorf("unsupported apply manifest version %d", manifest.Version)
 	}
 	for index, change := range manifest.Changes {
 		if err := validateApplyChange(change); err != nil {
-			return 0, &acfstypes.ApplyError{
+			return 0, &ApplyError{
 				Index:     index,
 				Operation: change.Operation,
 				Path:      change.Path,
@@ -65,20 +64,20 @@ func (r Root) Apply(ctx context.Context, staging Root, manifest acfstypes.ApplyM
 		}
 		if err := func() error {
 			switch change.Operation {
-			case acfstypes.ApplyCreateFile:
+			case ApplyCreateFile:
 				return applyFile(ctx, mutation, stagingRoot, change, true)
-			case acfstypes.ApplyUpdateFile:
+			case ApplyUpdateFile:
 				return applyFile(ctx, mutation, stagingRoot, change, false)
-			case acfstypes.ApplyCreateFolder:
+			case ApplyCreateFolder:
 				return applyFolder(mutation, change.Path)
-			case acfstypes.ApplyRename, acfstypes.ApplyMove:
+			case ApplyRename, ApplyMove:
 				return applyRename(mutation, change.Path, change.TargetPath)
-			case acfstypes.ApplyDelete:
+			case ApplyDelete:
 				return applyDelete(mutation, change.Path, change.Recursive)
 			}
 			return nil
 		}(); err != nil {
-			return index, &acfstypes.ApplyError{
+			return index, &ApplyError{
 				Index:     index,
 				Operation: change.Operation,
 				Path:      change.Path,
@@ -123,7 +122,7 @@ func applyFolder(mutation *mutationRoot, logicalPath string) error {
 	return err
 }
 
-func applyFile(ctx context.Context, mutation *mutationRoot, stagingRoot *os.Root, change acfstypes.ApplyChange, create bool) error {
+func applyFile(ctx context.Context, mutation *mutationRoot, stagingRoot *os.Root, change ApplyChange, create bool) error {
 	relativePath, err := normalizeMutationPath(change.Path)
 	if err != nil {
 		return err
@@ -313,15 +312,15 @@ func applyDelete(mutation *mutationRoot, logicalPath string, recursive bool) err
 	return nil
 }
 
-func validateApplyChange(change acfstypes.ApplyChange) error {
-	if change.Path == "/" && change.Operation == acfstypes.ApplyDelete {
+func validateApplyChange(change ApplyChange) error {
+	if change.Path == "/" && change.Operation == ApplyDelete {
 		return ErrRootRemoval
 	}
 	if _, err := normalizeMutationPath(change.Path); err != nil {
 		return err
 	}
 	switch change.Operation {
-	case acfstypes.ApplyCreateFile, acfstypes.ApplyUpdateFile:
+	case ApplyCreateFile, ApplyUpdateFile:
 		if change.TargetPath != "" || change.Recursive || change.Size < 0 {
 			return fmt.Errorf("%w: operation has unexpected fields", ErrInvalidPath)
 		}
@@ -329,17 +328,17 @@ func validateApplyChange(change acfstypes.ApplyChange) error {
 			return fmt.Errorf("%w: invalid staged name %q", ErrInvalidPath, change.StagedName)
 		}
 		return nil
-	case acfstypes.ApplyCreateFolder:
+	case ApplyCreateFolder:
 		if change.TargetPath != "" || change.StagedName != "" || change.Size != 0 || change.Recursive {
 			return fmt.Errorf("%w: operation has unexpected fields", ErrInvalidPath)
 		}
 		return nil
-	case acfstypes.ApplyDelete:
+	case ApplyDelete:
 		if change.TargetPath != "" || change.StagedName != "" || change.Size != 0 {
 			return fmt.Errorf("%w: operation has unexpected fields", ErrInvalidPath)
 		}
 		return nil
-	case acfstypes.ApplyRename, acfstypes.ApplyMove:
+	case ApplyRename, ApplyMove:
 		if change.StagedName != "" || change.Size != 0 || change.Recursive {
 			return fmt.Errorf("%w: operation has unexpected fields", ErrInvalidPath)
 		}

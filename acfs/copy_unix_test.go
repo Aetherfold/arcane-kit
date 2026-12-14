@@ -9,8 +9,6 @@ import (
 	"slices"
 	"syscall"
 	"testing"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 func TestCopyDirSkipsSymlinksAndRecordsUncopyableEntries(t *testing.T) {
@@ -33,7 +31,7 @@ func TestCopyDirSkipsSymlinksAndRecordsUncopyableEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := Root{Path: source}.CopyTo(ctx, Root{Path: destination}, acfstypes.CopyOptions{TolerateUnreadable: true})
+	result, err := Root{Path: source}.CopyTo(ctx, Root{Path: destination}, CopyOptions{TolerateUnreadable: true})
 	if err != nil {
 		t.Fatalf("CopyDir: %v", err)
 	}
@@ -65,7 +63,7 @@ func TestCopyToRefusesNonRegularDestination(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(destination, "file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, acfstypes.CopyOptions{})
+	_, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, CopyOptions{})
 	if !errors.Is(err, ErrNotFile) {
 		t.Fatalf("CopyTo onto fifo = %v, want ErrNotFile", err)
 	}
@@ -88,7 +86,7 @@ func TestCopyToStripsSetuidAndSetgid(t *testing.T) {
 		t.Skip("filesystem does not keep the setuid bit")
 	}
 
-	_, err = (Root{Path: source}).CopyTo(t.Context(), Root{Path: destination}, acfstypes.CopyOptions{})
+	_, err = (Root{Path: source}).CopyTo(t.Context(), Root{Path: destination}, CopyOptions{})
 	if err != nil {
 		t.Fatalf("CopyTo: %v", err)
 	}

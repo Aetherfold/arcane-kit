@@ -14,7 +14,7 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-	acfstypes "kit.getarcane.app/acfs/types"
+
 	kitfs "kit.getarcane.app/fs"
 )
 
@@ -24,10 +24,10 @@ type (
 		root Root
 		// workspace probes directories at MaxDepth for children.
 		workspace *os.Root
-		visit     func(acfstypes.Entry) error
+		visit     func(Entry) error
 		level     walkLevel
-		options   acfstypes.WalkOptions
-		result    acfstypes.WalkResult
+		options   WalkOptions
+		result    WalkResult
 	}
 
 	walkDirectory struct {
@@ -48,25 +48,25 @@ const (
 // ListEach visits the children of a root-confined directory in name order.
 // With options.MaxEntries, it visits only the first MaxEntries names and holds
 // no more than twice that many in memory.
-func (r Root) ListEach(ctx context.Context, logicalPath string, options acfstypes.ListOptions, visit func(acfstypes.Entry) error) (acfstypes.ListResult, error) {
+func (r Root) ListEach(ctx context.Context, logicalPath string, options ListOptions, visit func(Entry) error) (ListResult, error) {
 	if visit == nil {
-		return acfstypes.ListResult{}, errors.New("visit callback is required")
+		return ListResult{}, errors.New("visit callback is required")
 	}
 	if options.MaxEntries < 0 {
-		return acfstypes.ListResult{}, errors.New("list limit must be non-negative")
+		return ListResult{}, errors.New("list limit must be non-negative")
 	}
 	if err := ctx.Err(); err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	relativePath, err := normalizeRootPath(logicalPath)
 	if err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	root, err := os.OpenRoot(r.Path)
 	if err != nil {
-		return acfstypes.ListResult{}, fmt.Errorf("open workspace root: %w", err)
+		return ListResult{}, fmt.Errorf("open workspace root: %w", err)
 	}
 	defer func() {
 		_ = root.Close()
@@ -74,29 +74,29 @@ func (r Root) ListEach(ctx context.Context, logicalPath string, options acfstype
 
 	resolvedPath, _, err := resolvePath(root, relativePath, resolveOptions{FollowFinal: true})
 	if err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	names, truncated, err := readDirectory(ctx, root, resolvedPath, logicalPath, options.MaxEntries)
 	if err != nil {
-		return acfstypes.ListResult{}, err
+		return ListResult{}, err
 	}
 
 	directory, err := root.OpenRoot(resolvedPath)
 	if err != nil {
-		return acfstypes.ListResult{}, fmt.Errorf("open directory %q: %w", logicalPath, err)
+		return ListResult{}, fmt.Errorf("open directory %q: %w", logicalPath, err)
 	}
 	defer func() {
 		_ = directory.Close()
 	}()
 	count, err := visitChildren(ctx, directory, names, kit.Ternary(resolvedPath == ".", "/", "/"+resolvedPath+"/"), false, visit)
-	return acfstypes.ListResult{Count: count, Truncated: truncated}, err
+	return ListResult{Count: count, Truncated: truncated}, err
 }
 
 // List returns the direct children of a root-confined directory.
-func (r Root) List(ctx context.Context, logicalPath string) ([]acfstypes.Entry, error) {
-	entries := make([]acfstypes.Entry, 0)
-	_, err := r.ListEach(ctx, logicalPath, acfstypes.ListOptions{}, func(entry acfstypes.Entry) error {
+func (r Root) List(ctx context.Context, logicalPath string) ([]Entry, error) {
+	entries := make([]Entry, 0)
+	_, err := r.ListEach(ctx, logicalPath, ListOptions{}, func(entry Entry) error {
 		entries = append(entries, entry)
 		return nil
 	})
@@ -160,14 +160,14 @@ func sortAndTrim(names []string, maxEntries int) []string {
 
 // Stat returns metadata for a root-confined path, following the final
 // symbolic link only with options.FollowFinal.
-func (r Root) Stat(ctx context.Context, logicalPath string, options acfstypes.StatOptions) (acfstypes.Entry, error) {
+func (r Root) Stat(ctx context.Context, logicalPath string, options StatOptions) (Entry, error) {
 	if err := ctx.Err(); err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 
 	relativePath, err := normalizeRootPath(logicalPath)
 	if err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	if info, ok := statWithoutLinks(r.Path, relativePath); ok {
 		return newEntry(path.Base(relativePath), kitfs.LogicalPath(relativePath), kitfs.FormatMode(info.Mode()), "", info), nil
@@ -175,7 +175,7 @@ func (r Root) Stat(ctx context.Context, logicalPath string, options acfstypes.St
 
 	root, err := os.OpenRoot(r.Path)
 	if err != nil {
-		return acfstypes.Entry{}, fmt.Errorf("open workspace root: %w", err)
+		return Entry{}, fmt.Errorf("open workspace root: %w", err)
 	}
 	defer func() {
 		_ = root.Close()
@@ -183,18 +183,18 @@ func (r Root) Stat(ctx context.Context, logicalPath string, options acfstypes.St
 
 	resolvedPath, info, err := resolvePath(root, relativePath, resolveOptions{FollowFinal: options.FollowFinal})
 	if err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	if info == nil {
 		info, err = root.Lstat(resolvedPath)
 		if err != nil {
-			return acfstypes.Entry{}, fmt.Errorf("stat %q: %w", logicalPath, err)
+			return Entry{}, fmt.Errorf("stat %q: %w", logicalPath, err)
 		}
 	}
 
 	linkTarget, err := entryLinkTarget(root, resolvedPath, resolvedPath, info, false)
 	if err != nil {
-		return acfstypes.Entry{}, err
+		return Entry{}, err
 	}
 	return newEntry(kit.Ternary(resolvedPath == ".", "/", path.Base(resolvedPath)), kitfs.LogicalPath(resolvedPath), kitfs.FormatMode(info.Mode()), linkTarget, info), nil
 }
@@ -202,7 +202,7 @@ func (r Root) Stat(ctx context.Context, logicalPath string, options acfstypes.St
 // Exists reports whether a root-confined path exists; a dangling final link
 // counts. A missing target is not an error.
 func (r Root) Exists(ctx context.Context, logicalPath string) (bool, error) {
-	if _, err := r.Stat(ctx, logicalPath, acfstypes.StatOptions{}); err != nil {
+	if _, err := r.Stat(ctx, logicalPath, StatOptions{}); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return false, nil
 		}
@@ -213,17 +213,17 @@ func (r Root) Exists(ctx context.Context, logicalPath string) (bool, error) {
 
 // Walk visits every descendant of a root-confined directory depth-first in
 // name order without following symbolic links.
-func (r Root) Walk(ctx context.Context, logicalPath string, options acfstypes.WalkOptions, visit func(acfstypes.Entry) error) (acfstypes.WalkResult, error) {
+func (r Root) Walk(ctx context.Context, logicalPath string, options WalkOptions, visit func(Entry) error) (WalkResult, error) {
 	if visit == nil {
-		return acfstypes.WalkResult{}, errors.New("visit callback is required")
+		return WalkResult{}, errors.New("visit callback is required")
 	}
 	if options.MaxDepth < 0 || options.MaxEntries < 0 {
-		return acfstypes.WalkResult{}, errors.New("walk limits must be non-negative")
+		return WalkResult{}, errors.New("walk limits must be non-negative")
 	}
 
 	workspace, err := os.OpenRoot(r.Path)
 	if err != nil {
-		return acfstypes.WalkResult{}, fmt.Errorf("open workspace root: %w", err)
+		return WalkResult{}, fmt.Errorf("open workspace root: %w", err)
 	}
 	defer func() {
 		_ = workspace.Close()
@@ -249,7 +249,7 @@ func (r Root) Walk(ctx context.Context, logicalPath string, options acfstypes.Wa
 		}
 		directories = directories[:last]
 
-		_, err = r.ListEach(ctx, w.level.directory.path, acfstypes.ListOptions{}, visitEntry)
+		_, err = r.ListEach(ctx, w.level.directory.path, ListOptions{}, visitEntry)
 		if errors.Is(err, fs.SkipAll) {
 			return w.result, nil
 		}
@@ -265,7 +265,7 @@ func (r Root) Walk(ctx context.Context, logicalPath string, options acfstypes.Wa
 	return w.result, nil
 }
 
-func (w *walker) entry(entry acfstypes.Entry) error {
+func (w *walker) entry(entry Entry) error {
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}

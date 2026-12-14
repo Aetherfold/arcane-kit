@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"kit.getarcane.app"
-	acfstypes "kit.getarcane.app/acfs/types"
+
 	kitfs "kit.getarcane.app/fs"
 )
 
-func newEntry(name, logicalPath, mode, linkTarget string, info os.FileInfo) acfstypes.Entry {
+func newEntry(name, logicalPath, mode, linkTarget string, info os.FileInfo) Entry {
 	uid, gid, device, inode := fileIdentity(info)
-	return acfstypes.Entry{
+	return Entry{
 		ModTime:         info.ModTime().Truncate(time.Second),
 		ModTimeUnixNano: info.ModTime().UnixNano(),
 		Name:            name,
@@ -63,7 +63,7 @@ func entryLinkTarget(directory *os.Root, name, relativePath string, info os.File
 
 // visitChildren visits the Entry of each child of directory and returns how many
 // it visited. Each child is stat'ed afresh, so changes made by visit are seen.
-func visitChildren(ctx context.Context, directory *os.Root, names []string, pathPrefix string, host bool, visit func(acfstypes.Entry) error) (int, error) {
+func visitChildren(ctx context.Context, directory *os.Root, names []string, pathPrefix string, host bool, visit func(Entry) error) (int, error) {
 	var modeText string
 	var lastMode os.FileMode
 	count := 0

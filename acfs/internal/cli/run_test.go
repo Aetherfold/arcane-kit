@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"kit.getarcane.app/acfs"
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 var (
@@ -133,11 +132,11 @@ func TestWriteMkdirWalkAndRemove(t *testing.T) {
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
 	var paths []string
 	for scanner.Scan() {
-		var record acfstypes.WalkRecord
+		var record acfs.WalkRecord
 		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
 			t.Fatalf("decode walk record: %v", err)
 		}
-		if record.Version != acfstypes.ProtocolVersion {
+		if record.Version != acfs.ProtocolVersion {
 			t.Fatalf("record version = %d", record.Version)
 		}
 		if record.Entry != nil {
@@ -183,11 +182,11 @@ func TestWriteSizeMismatchKeepsStdoutClean(t *testing.T) {
 			if exitCode == exitSuccess || len(stdout) != 0 || stderr == "" {
 				t.Fatalf("Run = (exit %d, stdout %q, stderr %q), want stderr-only failure", exitCode, stdout, stderr)
 			}
-			var response acfstypes.ErrorResponse
+			var response acfs.ErrorResponse
 			if err := json.Unmarshal([]byte(stderr), &response); err != nil {
 				t.Fatalf("decode structured error: %v", err)
 			}
-			if response.Version != acfstypes.ProtocolVersion || response.Code != acfstypes.ErrorSizeMismatch {
+			if response.Version != acfs.ProtocolVersion || response.Code != acfs.ErrorSizeMismatch {
 				t.Fatalf("structured error = %#v", response)
 			}
 			contents, err := os.ReadFile(filename)
@@ -219,9 +218,9 @@ func TestBoundedWalkAndApply(t *testing.T) {
 		t.Fatalf("bounded walk = (exit %d, stderr %q)", exitCode, stderr)
 	}
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
-	var records []acfstypes.WalkRecord
+	var records []acfs.WalkRecord
 	for scanner.Scan() {
-		var record acfstypes.WalkRecord
+		var record acfs.WalkRecord
 		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
 			t.Fatal(err)
 		}
@@ -237,10 +236,10 @@ func TestBoundedWalkAndApply(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(staging, "payload"), []byte("payload"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifest := acfstypes.ApplyManifest{
-		Version: acfstypes.ProtocolVersion,
-		Changes: []acfstypes.ApplyChange{{
-			Operation:  acfstypes.ApplyCreateFile,
+	manifest := acfs.ApplyManifest{
+		Version: acfs.ProtocolVersion,
+		Changes: []acfs.ApplyChange{{
+			Operation:  acfs.ApplyCreateFile,
 			Path:       "/created",
 			StagedName: "payload",
 			Size:       7,
@@ -260,12 +259,12 @@ func TestBoundedWalkAndApply(t *testing.T) {
 	if exitCode != exitSuccess || stderr != "" {
 		t.Fatalf("apply = (exit %d, stdout %q, stderr %q)", exitCode, stdout, stderr)
 	}
-	var response acfstypes.ApplyResponse
+	var response acfs.ApplyResponse
 	err = json.Unmarshal(stdout, &response)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Version != acfstypes.ProtocolVersion || response.Applied != 1 {
+	if response.Version != acfs.ProtocolVersion || response.Applied != 1 {
 		t.Fatalf("apply response = %#v", response)
 	}
 }
@@ -294,11 +293,11 @@ func TestVersion(t *testing.T) {
 	if exitCode != exitSuccess || stderr != "" {
 		t.Fatalf("Run = (exit %d, stderr %q)", exitCode, stderr)
 	}
-	var response acfstypes.VersionResponse
+	var response acfs.VersionResponse
 	if err := json.Unmarshal(stdout, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Version == "" || response.Protocol != acfstypes.ProtocolVersion {
+	if response.Version == "" || response.Protocol != acfs.ProtocolVersion {
 		t.Fatalf("unexpected version response: %#v", response)
 	}
 }

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 const (
@@ -20,7 +18,7 @@ var streamMagic = [4]byte{'A', 'R', 'C', 'W'}
 func WriteStreamHeader(destination io.Writer, payloadLength uint64) error {
 	var header [StreamHeaderSize]byte
 	copy(header[:4], streamMagic[:])
-	header[4] = byte(acfstypes.ProtocolVersion)
+	header[4] = byte(ProtocolVersion)
 	binary.BigEndian.PutUint64(header[8:], payloadLength)
 	if _, err := destination.Write(header[:]); err != nil {
 		return fmt.Errorf("write stream header: %w", err)
@@ -38,7 +36,7 @@ func ReadStreamHeader(source io.Reader) (uint64, error) {
 	if string(header[:4]) != string(streamMagic[:]) {
 		return 0, errors.New("invalid stream header magic")
 	}
-	if header[4] != byte(acfstypes.ProtocolVersion) {
+	if header[4] != byte(ProtocolVersion) {
 		return 0, fmt.Errorf("unsupported stream protocol %d", header[4])
 	}
 	if header[5] != 0 || header[6] != 0 || header[7] != 0 {

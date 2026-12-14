@@ -31,7 +31,7 @@ if err != nil {
 	return err
 }
 
-_, err = root.Walk(ctx, "/logs", types.WalkOptions{}, func(entry types.Entry) error {
+_, err = root.Walk(ctx, "/logs", acfs.WalkOptions{}, func(entry acfs.Entry) error {
 	fmt.Println(entry.Path, entry.Mode, entry.Size)
 	return nil
 })
@@ -51,7 +51,7 @@ confinement, and the `FS` interface covers what both share:
 
 `Root` adds `LogicalPath`, `CopyTo`, `MirrorTo`, and ordered batch `Apply`;
 `Host` adds `CopyDir` and `MirrorDir`. Public filesystem and protocol DTOs live
-in `types`. An `Entry` carries `UID`, `GID`, `Device`, and `Inode` on Unix, so
+in `acfs`. An `Entry` carries `UID`, `GID`, `Device`, and `Inode` on Unix, so
 callers can copy ownership or compare identity like `os.SameFile`.
 
 `Sync` flushes a file or directory to stable storage. `acfs.Host{Special: true}`

@@ -1,6 +1,4 @@
-// Package types contains the public data contracts used by ACFS and its
-// command-line protocol.
-package types
+package acfs
 
 import "time"
 

@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 type (
@@ -59,7 +57,7 @@ func TestWalkIsDeterministicAndDoesNotFollowSymlinks(t *testing.T) {
 	}
 
 	var paths []string
-	_, err := Root{Path: root}.Walk(t.Context(), "/", acfstypes.WalkOptions{}, func(entry acfstypes.Entry) error {
+	_, err := Root{Path: root}.Walk(t.Context(), "/", WalkOptions{}, func(entry Entry) error {
 		paths = append(paths, entry.Path)
 		return nil
 	})
@@ -73,7 +71,7 @@ func TestWalkIsDeterministicAndDoesNotFollowSymlinks(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	visits := 0
-	_, err = Root{Path: root}.Walk(ctx, "/", acfstypes.WalkOptions{}, func(acfstypes.Entry) error {
+	_, err = Root{Path: root}.Walk(ctx, "/", WalkOptions{}, func(Entry) error {
 		visits++
 		cancel()
 		return nil
@@ -94,7 +92,7 @@ func TestWalkReportsExactTruncation(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, "root-file"), "x", 0o600)
 
 	var limited []string
-	result, err := Root{Path: root}.Walk(t.Context(), "/", acfstypes.WalkOptions{MaxEntries: 2}, func(entry acfstypes.Entry) error {
+	result, err := Root{Path: root}.Walk(t.Context(), "/", WalkOptions{MaxEntries: 2}, func(entry Entry) error {
 		limited = append(limited, entry.Path)
 		return nil
 	})
@@ -106,7 +104,7 @@ func TestWalkReportsExactTruncation(t *testing.T) {
 	}
 
 	var depthLimited []string
-	result, err = Root{Path: root}.Walk(t.Context(), "/", acfstypes.WalkOptions{MaxDepth: 1}, func(entry acfstypes.Entry) error {
+	result, err = Root{Path: root}.Walk(t.Context(), "/", WalkOptions{MaxDepth: 1}, func(entry Entry) error {
 		depthLimited = append(depthLimited, entry.Path)
 		return nil
 	})
@@ -123,7 +121,7 @@ func TestWalkReportsExactTruncation(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixtureFile(t, filepath.Join(emptyRoot, "empty", temporaryWritePrefix+"staged"), "x", 0o600)
-	result, err = Root{Path: emptyRoot}.Walk(t.Context(), "/", acfstypes.WalkOptions{MaxDepth: 1}, func(acfstypes.Entry) error {
+	result, err = Root{Path: emptyRoot}.Walk(t.Context(), "/", WalkOptions{MaxDepth: 1}, func(Entry) error {
 		return nil
 	})
 	if err != nil {
@@ -442,7 +440,7 @@ func TestRejectsMalformedAndEscapingPaths(t *testing.T) {
 
 	root := t.TempDir()
 	for _, logicalPath := range []string{"", "relative", "/../outside", "/a/../b", "/a//b", "/a/./b", "/trailing/", "/nul\x00byte"} {
-		_, err := Root{Path: root}.Stat(t.Context(), logicalPath, acfstypes.StatOptions{})
+		_, err := Root{Path: root}.Stat(t.Context(), logicalPath, StatOptions{})
 		if !errors.Is(err, ErrInvalidPath) {
 			t.Errorf("Stat(%q) error = %v, want ErrInvalidPath", logicalPath, err)
 		}
@@ -497,8 +495,8 @@ func TestListEachSeesChangesMadeByVisit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var visited []acfstypes.Entry
-	_, err := Root{Path: root}.ListEach(t.Context(), "/parent/child", acfstypes.ListOptions{}, func(entry acfstypes.Entry) error {
+	var visited []Entry
+	_, err := Root{Path: root}.ListEach(t.Context(), "/parent/child", ListOptions{}, func(entry Entry) error {
 		if entry.Name == "a" {
 			if err := os.Remove(filepath.Join(directory, "b")); err != nil {
 				return err
@@ -555,7 +553,7 @@ func TestListEachMaxEntries(t *testing.T) {
 			t.Parallel()
 
 			var got []string
-			result, err := Root{Path: root}.ListEach(t.Context(), "/", acfstypes.ListOptions{MaxEntries: test.maxEntries}, func(entry acfstypes.Entry) error {
+			result, err := Root{Path: root}.ListEach(t.Context(), "/", ListOptions{MaxEntries: test.maxEntries}, func(entry Entry) error {
 				got = append(got, entry.Name)
 				return nil
 			})
@@ -565,14 +563,14 @@ func TestListEachMaxEntries(t *testing.T) {
 			if !slices.Equal(got, test.want) {
 				t.Fatalf("ListEach names = %q, want %q", got, test.want)
 			}
-			want := acfstypes.ListResult{Count: len(test.want), Truncated: test.wantTruncated}
+			want := ListResult{Count: len(test.want), Truncated: test.wantTruncated}
 			if result != want {
 				t.Fatalf("ListEach result = %+v, want %+v", result, want)
 			}
 		})
 	}
 
-	_, err := Root{Path: root}.ListEach(t.Context(), "/", acfstypes.ListOptions{MaxEntries: -1}, func(acfstypes.Entry) error {
+	_, err := Root{Path: root}.ListEach(t.Context(), "/", ListOptions{MaxEntries: -1}, func(Entry) error {
 		return nil
 	})
 	if err == nil {
@@ -631,7 +629,7 @@ func BenchmarkListEach(b *testing.B) {
 	writeBenchmarkEntries(b, root, 1_000)
 	b.ReportAllocs()
 	for b.Loop() {
-		_, err := Root{Path: root}.ListEach(b.Context(), "/", acfstypes.ListOptions{}, func(acfstypes.Entry) error {
+		_, err := Root{Path: root}.ListEach(b.Context(), "/", ListOptions{}, func(Entry) error {
 			return nil
 		})
 		if err != nil {
@@ -656,7 +654,7 @@ func BenchmarkWalk(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		result, err := Root{Path: root}.Walk(b.Context(), "/", acfstypes.WalkOptions{}, func(acfstypes.Entry) error {
+		result, err := Root{Path: root}.Walk(b.Context(), "/", WalkOptions{}, func(Entry) error {
 			return nil
 		})
 		if err != nil {
@@ -686,7 +684,7 @@ func BenchmarkStat(b *testing.B) {
 	b.Run("no-follow", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			if _, err := root.Stat(b.Context(), "/project/config/compose.yaml", acfstypes.StatOptions{}); err != nil {
+			if _, err := root.Stat(b.Context(), "/project/config/compose.yaml", StatOptions{}); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -694,7 +692,7 @@ func BenchmarkStat(b *testing.B) {
 	b.Run("follow-symlink", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			if _, err := root.Stat(b.Context(), "/compose.yaml", acfstypes.StatOptions{FollowFinal: true}); err != nil {
+			if _, err := root.Stat(b.Context(), "/compose.yaml", StatOptions{FollowFinal: true}); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -703,7 +701,7 @@ func BenchmarkStat(b *testing.B) {
 		b.ReportAllocs()
 		b.RunParallel(func(pb *testing.PB) {
 			for pb.Next() {
-				if _, err := root.Stat(b.Context(), "/project/config/compose.yaml", acfstypes.StatOptions{}); err != nil {
+				if _, err := root.Stat(b.Context(), "/project/config/compose.yaml", StatOptions{}); err != nil {
 					b.Error(err)
 					return
 				}
@@ -943,7 +941,7 @@ func TestStatFollowingSymlinkResolvesToItsTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	linked, err := Root{Path: root}.Stat(ctx, "/link.yaml", acfstypes.StatOptions{})
+	linked, err := Root{Path: root}.Stat(ctx, "/link.yaml", StatOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -951,7 +949,7 @@ func TestStatFollowingSymlinkResolvesToItsTarget(t *testing.T) {
 		t.Fatalf("Stat reported IsSymlink = false for a symlink")
 	}
 
-	followed, err := Root{Path: root}.Stat(ctx, "/link.yaml", acfstypes.StatOptions{FollowFinal: true})
+	followed, err := Root{Path: root}.Stat(ctx, "/link.yaml", StatOptions{FollowFinal: true})
 	if err != nil {
 		t.Fatal(err)
 	}

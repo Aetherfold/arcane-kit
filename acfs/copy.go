@@ -16,7 +16,6 @@ import (
 	"syscall"
 
 	"kit.getarcane.app"
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 type (
@@ -39,10 +38,10 @@ const (
 
 // CopyTo copies r into destination, which may not nest with r. Links are skipped
 // and sockets, FIFOs, and devices are recorded in CopyResult.Skipped.
-func (r Root) CopyTo(ctx context.Context, destination Root, options acfstypes.CopyOptions) (acfstypes.CopyResult, error) {
+func (r Root) CopyTo(ctx context.Context, destination Root, options CopyOptions) (CopyResult, error) {
 	sourcePath, destinationPath, err := validateDistinctRoots(r.Path, destination.Path)
 	if err != nil {
-		return acfstypes.CopyResult{}, err
+		return CopyResult{}, err
 	}
 
 	var skipped []string
@@ -50,7 +49,7 @@ func (r Root) CopyTo(ctx context.Context, destination Root, options acfstypes.Co
 		skipped = append(skipped, relativePath)
 	})
 	slices.Sort(skipped)
-	return acfstypes.CopyResult{
+	return CopyResult{
 		Skipped: skipped,
 		Copied:  copied,
 	}, err
@@ -58,7 +57,7 @@ func (r Root) CopyTo(ctx context.Context, destination Root, options acfstypes.Co
 
 // MirrorTo makes destination match r in place, keeping inodes of bind-mounted
 // files and tolerating unreadable or unwritable entries (#3509, #3625).
-func (r Root) MirrorTo(ctx context.Context, destination Root, options acfstypes.MirrorOptions) error {
+func (r Root) MirrorTo(ctx context.Context, destination Root, options MirrorOptions) error {
 	sourcePath, destinationPath, err := validateDistinctRoots(r.Path, destination.Path)
 	if err != nil {
 		return err

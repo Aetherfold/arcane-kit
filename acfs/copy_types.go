@@ -1,4 +1,4 @@
-package types
+package acfs
 
 type (
 	// CopyOptions configures a directory copy.

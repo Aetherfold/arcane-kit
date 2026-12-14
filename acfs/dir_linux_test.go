@@ -16,8 +16,6 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 // TestMain runs the suite with openat2 and again with the openat walk forced,
@@ -204,7 +202,7 @@ func TestCopyToRaceDoesNotListOutsideRoot(t *testing.T) {
 		afterOpenDir = nil
 	})
 
-	result, _ := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, acfstypes.CopyOptions{TolerateUnreadable: true})
+	result, _ := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, CopyOptions{TolerateUnreadable: true})
 	if !swapped {
 		t.Fatal("directory was never swapped")
 	}
@@ -434,9 +432,9 @@ func applyDeleteForTest(t *testing.T, root, logicalPath string) error {
 
 func applyRenameForTest(t *testing.T, root, source, target string) error {
 	t.Helper()
-	_, err := Root{Path: root}.Apply(t.Context(), Root{Path: t.TempDir()}, acfstypes.ApplyManifest{
-		Version: acfstypes.ProtocolVersion,
-		Changes: []acfstypes.ApplyChange{{Operation: acfstypes.ApplyRename, Path: source, TargetPath: target}},
+	_, err := Root{Path: root}.Apply(t.Context(), Root{Path: t.TempDir()}, ApplyManifest{
+		Version: ProtocolVersion,
+		Changes: []ApplyChange{{Operation: ApplyRename, Path: source, TargetPath: target}},
 	})
 	return err
 }
@@ -686,7 +684,7 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat through file",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/a/file/c", acfstypes.StatOptions{})
+				_, err := workspace.Stat(ctx, "/a/file/c", StatOptions{})
 				return err
 			},
 			want: `lstat "/a/file/c": statat a/file/c: not a directory`,
@@ -694,7 +692,7 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat missing parent",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/a/missing/c", acfstypes.StatOptions{})
+				_, err := workspace.Stat(ctx, "/a/missing/c", StatOptions{})
 				return err
 			},
 			want: `lstat "/a/missing": statat a/missing: no such file or directory`,
@@ -702,7 +700,7 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat missing final",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/a/b/missing", acfstypes.StatOptions{})
+				_, err := workspace.Stat(ctx, "/a/b/missing", StatOptions{})
 				return err
 			},
 			want: `lstat "/a/b/missing": statat a/b/missing: no such file or directory`,
@@ -710,7 +708,7 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat no-search child",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/no-search/f", acfstypes.StatOptions{})
+				_, err := workspace.Stat(ctx, "/no-search/f", StatOptions{})
 				return err
 			},
 			want:       `lstat "/no-search/f": statat no-search/f: permission denied`,
@@ -719,7 +717,7 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat dangling followed",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/dangling", acfstypes.StatOptions{FollowFinal: true})
+				_, err := workspace.Stat(ctx, "/dangling", StatOptions{FollowFinal: true})
 				return err
 			},
 			want: `lstat "/missing": statat missing: no such file or directory`,
@@ -727,13 +725,13 @@ func TestErrorsArePinned(t *testing.T) {
 		{
 			name: "stat absolute link",
 			run: func() error {
-				_, err := workspace.Stat(ctx, "/absolute/x", acfstypes.StatOptions{})
+				_, err := workspace.Stat(ctx, "/absolute/x", StatOptions{})
 				return err
 			},
 			want: `path escapes workspace root: symlink "/absolute" targets "/etc"`,
 		},
 		{name: "stat loop", run: func() error {
-			_, err := workspace.Stat(ctx, "/loop", acfstypes.StatOptions{FollowFinal: true})
+			_, err := workspace.Stat(ctx, "/loop", StatOptions{FollowFinal: true})
 			return err
 		}, want: `too many symbolic links`},
 		{name: "read directory", run: func() error {
@@ -766,11 +764,11 @@ func TestErrorsArePinned(t *testing.T) {
 		}
 	}
 
-	if _, err := workspace.Stat(ctx, "/a/file/c", acfstypes.StatOptions{}); !errors.Is(err, syscall.ENOTDIR) {
+	if _, err := workspace.Stat(ctx, "/a/file/c", StatOptions{}); !errors.Is(err, syscall.ENOTDIR) {
 		t.Fatalf("Stat through file = %v, want ENOTDIR", err)
 	}
 	var pathErr *fs.PathError
-	if _, err := workspace.Stat(ctx, "/a/b/missing", acfstypes.StatOptions{}); !errors.As(err, &pathErr) || pathErr.Op != "statat" || !errors.Is(err, fs.ErrNotExist) {
+	if _, err := workspace.Stat(ctx, "/a/b/missing", StatOptions{}); !errors.As(err, &pathErr) || pathErr.Op != "statat" || !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Stat missing = %#v, want statat PathError wrapping ErrNotExist", err)
 	}
 }

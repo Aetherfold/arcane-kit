@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	acfstypes "kit.getarcane.app/acfs/types"
 )
 
 func TestCopyDirRecordsUnreadableFileOnlyWhenTolerant(t *testing.T) {
@@ -34,7 +32,7 @@ func TestCopyDirRecordsUnreadableFileOnlyWhenTolerant(t *testing.T) {
 		_ = os.Chmod(locked, 0o640)
 	})
 
-	tolerant, err := Root{Path: source}.CopyTo(ctx, Root{Path: t.TempDir()}, acfstypes.CopyOptions{TolerateUnreadable: true})
+	tolerant, err := Root{Path: source}.CopyTo(ctx, Root{Path: t.TempDir()}, CopyOptions{TolerateUnreadable: true})
 	if err != nil {
 		t.Fatalf("tolerant CopyDir: %v", err)
 	}
@@ -42,7 +40,7 @@ func TestCopyDirRecordsUnreadableFileOnlyWhenTolerant(t *testing.T) {
 		t.Fatalf("tolerant CopyDir skipped = %v", tolerant.Skipped)
 	}
 
-	_, err = Root{Path: source}.CopyTo(ctx, Root{Path: t.TempDir()}, acfstypes.CopyOptions{})
+	_, err = Root{Path: source}.CopyTo(ctx, Root{Path: t.TempDir()}, CopyOptions{})
 	if !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("strict CopyDir error = %v, want a permission error", err)
 	}
@@ -73,7 +71,7 @@ func TestMirrorDirLeavesUnreadableDestinationSubtreeIntact(t *testing.T) {
 
 	// The unreadable live-project subtree must be left intact rather than
 	// failing the whole mirror (#3509, #3085).
-	if err := (Root{Path: source}).MirrorTo(t.Context(), (Root{Path: destination}), acfstypes.MirrorOptions{Preserve: []string{"volumes"}}); err != nil {
+	if err := (Root{Path: source}).MirrorTo(t.Context(), (Root{Path: destination}), MirrorOptions{Preserve: []string{"volumes"}}); err != nil {
 		t.Fatalf("MirrorDir: %v", err)
 	}
 	if err := os.Chmod(locked, 0o750); err != nil {
@@ -93,7 +91,7 @@ func TestCopyDirRejectsNestedRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := (Root{Path: source}).CopyTo(t.Context(), (Root{Path: nested}), acfstypes.CopyOptions{}); err == nil {
+	if _, err := (Root{Path: source}).CopyTo(t.Context(), (Root{Path: nested}), CopyOptions{}); err == nil {
 		t.Fatal("CopyDir accepted a destination nested inside the source")
 	}
 }
@@ -111,7 +109,7 @@ func TestCopyDirAcceptsSiblingWithDotDotPrefix(t *testing.T) {
 	}
 	writeFixtureFile(t, filepath.Join(source, "compose.yaml"), "services: {}", 0o640)
 
-	result, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, acfstypes.CopyOptions{})
+	result, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, CopyOptions{})
 	if err != nil {
 		t.Fatalf("CopyDir rejected a sibling destination named ..dst: %v", err)
 	}
@@ -144,7 +142,7 @@ func TestMirrorDirPreservesListedEntriesAndDestinationInodes(t *testing.T) {
 
 	// Files the backup could not read (#3509) must survive the restore, along
 	// with the directory that still holds one.
-	options := acfstypes.MirrorOptions{Preserve: []string{"unreadable.txt", filepath.Join("data", "secret.db")}}
+	options := MirrorOptions{Preserve: []string{"unreadable.txt", filepath.Join("data", "secret.db")}}
 	err = Root{Path: source}.MirrorTo(ctx, Root{Path: destination}, options)
 	if err != nil {
 		t.Fatalf("MirrorDir: %v", err)
@@ -195,7 +193,7 @@ func TestMirrorDirSkipsRewritingIdenticalDestinationFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := (Root{Path: source}).MirrorTo(ctx, (Root{Path: destination}), acfstypes.MirrorOptions{}); err != nil {
+	if err := (Root{Path: source}).MirrorTo(ctx, (Root{Path: destination}), MirrorOptions{}); err != nil {
 		t.Fatalf("MirrorDir: %v", err)
 	}
 
@@ -216,7 +214,7 @@ func TestMirrorDirRewritesFileDifferingAfterFirstChunk(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(source, "data"), content+"new", 0o640)
 	writeFixtureFile(t, filepath.Join(destination, "data"), content+"old", 0o640)
 
-	if err := (Root{Path: source}).MirrorTo(t.Context(), Root{Path: destination}, acfstypes.MirrorOptions{}); err != nil {
+	if err := (Root{Path: source}).MirrorTo(t.Context(), Root{Path: destination}, MirrorOptions{}); err != nil {
 		t.Fatalf("MirrorTo: %v", err)
 	}
 	got, err := os.ReadFile(filepath.Join(destination, "data"))
@@ -280,7 +278,7 @@ func TestMirrorDirToleratesUnwritableDestinationFiles(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(destination, "secrets", "app.env"), "TOKEN=1", 0o440)
 	writeFixtureFile(t, filepath.Join(destination, "secrets", "stale.conf"), "stale", 0o440)
 
-	if err := (Root{Path: source}).MirrorTo(ctx, (Root{Path: destination}), acfstypes.MirrorOptions{}); err != nil {
+	if err := (Root{Path: source}).MirrorTo(ctx, (Root{Path: destination}), MirrorOptions{}); err != nil {
 		t.Fatalf("MirrorDir: %v", err)
 	}
 
@@ -314,7 +312,7 @@ func BenchmarkCopyTo(b *testing.B) {
 	destination := b.TempDir()
 	b.ReportAllocs()
 	for b.Loop() {
-		result, err := Root{Path: source}.CopyTo(b.Context(), Root{Path: destination}, acfstypes.CopyOptions{})
+		result, err := Root{Path: source}.CopyTo(b.Context(), Root{Path: destination}, CopyOptions{})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -343,7 +341,7 @@ func TestCopyToRefusesDestinationSymlinks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, acfstypes.CopyOptions{})
+		_, err := Root{Path: source}.CopyTo(t.Context(), Root{Path: destination}, CopyOptions{})
 		if !errors.Is(err, ErrSymlink) {
 			t.Fatalf("CopyTo through destination link %q = %v, want ErrSymlink", link, err)
 		}
@@ -363,7 +361,7 @@ func TestMirrorToReplacesDestinationSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := (Root{Path: source}).MirrorTo(t.Context(), Root{Path: destination}, acfstypes.MirrorOptions{}); err != nil {
+	if err := (Root{Path: source}).MirrorTo(t.Context(), Root{Path: destination}, MirrorOptions{}); err != nil {
 		t.Fatalf("MirrorTo: %v", err)
 	}
 	info, err := os.Lstat(filepath.Join(destination, "file"))
