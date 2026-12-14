@@ -5,12 +5,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/moby/moby/api/types/events"
+	mobyEvents "github.com/moby/moby/api/types/events"
 )
 
 func TestPublishCannotPanicAfterUnsubscribe(t *testing.T) {
 	b := NewDockerEventBus(Config{})
-	ch, unsubscribe := b.Subscribe(events.ImageEventType, SubscribeOptions{})
+	ch, unsubscribe := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{})
 	unsubscribe()
 
 	select {
@@ -22,19 +22,19 @@ func TestPublishCannotPanicAfterUnsubscribe(t *testing.T) {
 		t.Fatal("subscription channel was not closed")
 	}
 
-	b.Publish(events.Message{Type: events.ImageEventType})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType})
 }
 
 func TestPublishReportsDroppedEvents(t *testing.T) {
 	var dropped atomic.Int64
-	b := NewDockerEventBus(Config{OnDrop: func(events.Message) {
+	b := NewDockerEventBus(Config{OnDrop: func(mobyEvents.Message) {
 		dropped.Add(1)
 	}})
-	ch, unsubscribe := b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+	ch, unsubscribe := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 	defer unsubscribe()
 
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "one"})
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "two"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "one"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "two"})
 
 	if got := dropped.Load(); got != 1 {
 		t.Fatalf("dropped callback count = %d, want 1", got)
@@ -45,18 +45,18 @@ func TestPublishReportsDroppedEvents(t *testing.T) {
 
 func TestPublishReportsEachDroppedSubscriber(t *testing.T) {
 	var dropped atomic.Int64
-	b := NewDockerEventBus(Config{OnDrop: func(events.Message) {
+	b := NewDockerEventBus(Config{OnDrop: func(mobyEvents.Message) {
 		dropped.Add(1)
 	}})
-	channels := make([]<-chan events.Message, 3)
+	channels := make([]<-chan mobyEvents.Message, 3)
 	for i := range channels {
-		ch, unsubscribe := b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+		ch, unsubscribe := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 		channels[i] = ch
 		t.Cleanup(unsubscribe)
 	}
 
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "one"})
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "two"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "one"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "two"})
 
 	if got := dropped.Load(); got != int64(len(channels)) {
 		t.Fatalf("dropped callback count = %d, want %d", got, len(channels))
@@ -68,7 +68,7 @@ func TestPublishReportsEachDroppedSubscriber(t *testing.T) {
 
 func TestCloseIsIdempotent(t *testing.T) {
 	b := NewDockerEventBus(Config{})
-	ch, _ := b.Subscribe(events.ImageEventType, SubscribeOptions{})
+	ch, _ := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{})
 
 	b.Close()
 	b.Close()
@@ -81,12 +81,12 @@ func TestCloseIsIdempotent(t *testing.T) {
 
 func TestPublishOnlyDeliversMatchingEventType(t *testing.T) {
 	b := NewDockerEventBus(Config{})
-	imageEvents, unsubscribeImages := b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+	imageEvents, unsubscribeImages := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 	defer unsubscribeImages()
-	containerEvents, unsubscribeContainers := b.Subscribe(events.ContainerEventType, SubscribeOptions{Buffer: new(1)})
+	containerEvents, unsubscribeContainers := b.Subscribe(mobyEvents.ContainerEventType, SubscribeOptions{Buffer: new(1)})
 	defer unsubscribeContainers()
 
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "pull"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "pull"})
 
 	select {
 	case message := <-imageEvents:
@@ -107,7 +107,7 @@ func TestSubscribeAfterCloseReturnsClosedChannel(t *testing.T) {
 	b := NewDockerEventBus(Config{})
 	b.Close()
 
-	ch, unsubscribe := b.Subscribe(events.ImageEventType, SubscribeOptions{})
+	ch, unsubscribe := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{})
 	unsubscribe()
 
 	if _, ok := <-ch; ok {
@@ -118,15 +118,15 @@ func TestSubscribeAfterCloseReturnsClosedChannel(t *testing.T) {
 func TestDroppedEventCallbackCanCloseBus(t *testing.T) {
 	var dropped atomic.Int64
 	var b *DockerEventBus
-	b = NewDockerEventBus(Config{OnDrop: func(events.Message) {
+	b = NewDockerEventBus(Config{OnDrop: func(mobyEvents.Message) {
 		dropped.Add(1)
 		b.Close()
 	}})
-	ch, unsubscribe := b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+	ch, unsubscribe := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 	defer unsubscribe()
 
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "one"})
-	b.Publish(events.Message{Type: events.ImageEventType, Action: "two"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "one"})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "two"})
 
 	if got := dropped.Load(); got != 1 {
 		t.Fatalf("dropped callback count = %d, want 1", got)
@@ -142,10 +142,10 @@ func TestDroppedEventCallbackCanCloseBus(t *testing.T) {
 func TestConcurrentPublishAndUnsubscribe(t *testing.T) {
 	b := NewDockerEventBus(Config{})
 	const subscriberCount = 64
-	channels := make([]<-chan events.Message, subscriberCount)
+	channels := make([]<-chan mobyEvents.Message, subscriberCount)
 	unsubscribes := make([]func(), subscriberCount)
 	for i := range subscriberCount {
-		channels[i], unsubscribes[i] = b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+		channels[i], unsubscribes[i] = b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 	}
 
 	start := make(chan struct{})
@@ -154,7 +154,7 @@ func TestConcurrentPublishAndUnsubscribe(t *testing.T) {
 		wg.Go(func() {
 			<-start
 			for range 1000 {
-				b.Publish(events.Message{Type: events.ImageEventType})
+				b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType})
 			}
 		})
 	}
@@ -178,7 +178,7 @@ func TestConcurrentPublishAndUnsubscribe(t *testing.T) {
 
 func TestConcurrentPublishAndClose(t *testing.T) {
 	b := NewDockerEventBus(Config{})
-	ch, _ := b.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(1)})
+	ch, _ := b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(1)})
 
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -186,7 +186,7 @@ func TestConcurrentPublishAndClose(t *testing.T) {
 		wg.Go(func() {
 			<-start
 			for range 1000 {
-				b.Publish(events.Message{Type: events.ImageEventType})
+				b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType})
 			}
 		})
 	}
@@ -197,7 +197,7 @@ func TestConcurrentPublishAndClose(t *testing.T) {
 
 	close(start)
 	wg.Wait()
-	b.Publish(events.Message{Type: events.ImageEventType})
+	b.Publish(mobyEvents.Message{Type: mobyEvents.ImageEventType})
 	for range ch {
 	}
 }
@@ -205,7 +205,7 @@ func TestConcurrentPublishAndClose(t *testing.T) {
 func TestConcurrentSubscribeAndClose(t *testing.T) {
 	b := NewDockerEventBus(Config{})
 	const subscriberCount = 64
-	channels := make([]<-chan events.Message, subscriberCount)
+	channels := make([]<-chan mobyEvents.Message, subscriberCount)
 
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -214,7 +214,7 @@ func TestConcurrentSubscribeAndClose(t *testing.T) {
 		go func(index int) {
 			defer wg.Done()
 			<-start
-			channels[index], _ = b.Subscribe(events.ImageEventType, SubscribeOptions{})
+			channels[index], _ = b.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{})
 		}(i)
 	}
 	wg.Go(func() {
@@ -245,10 +245,10 @@ func benchmarkDockerEventBusPublish(b *testing.B, subscriberCount int) {
 	defer eventBus.Close()
 
 	for range subscriberCount {
-		_, _ = eventBus.Subscribe(events.ImageEventType, SubscribeOptions{Buffer: new(0)})
+		_, _ = eventBus.Subscribe(mobyEvents.ImageEventType, SubscribeOptions{Buffer: new(0)})
 	}
 
-	message := events.Message{Type: events.ImageEventType, Action: "benchmark"}
+	message := mobyEvents.Message{Type: mobyEvents.ImageEventType, Action: "benchmark"}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {

@@ -4,20 +4,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 )
 
 func TestBuildSample(t *testing.T) {
-	stats := container.StatsResponse{
-		CPUStats: container.CPUStats{
-			CPUUsage:    container.CPUUsage{TotalUsage: 250},
+	stats := mobyContainer.StatsResponse{
+		CPUStats: mobyContainer.CPUStats{
+			CPUUsage:    mobyContainer.CPUUsage{TotalUsage: 250},
 			SystemUsage: 500,
 		},
-		PreCPUStats: container.CPUStats{
-			CPUUsage:    container.CPUUsage{TotalUsage: 50},
+		PreCPUStats: mobyContainer.CPUStats{
+			CPUUsage:    mobyContainer.CPUUsage{TotalUsage: 50},
 			SystemUsage: 100,
 		},
-		MemoryStats: container.MemoryStats{
+		MemoryStats: mobyContainer.MemoryStats{
 			Usage: 700,
 			Limit: 1000,
 			Stats: map[string]uint64{"inactive_file": 100},

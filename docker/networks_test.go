@@ -6,26 +6,26 @@ import (
 	"strings"
 	"testing"
 
-	containertypes "github.com/moby/moby/api/types/container"
-	networktypes "github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
 	"github.com/go-openapi/testify/v2/require"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 )
 
 func TestSelectAutoNetworkMode(t *testing.T) {
 	t.Run("prefers explicit host network mode", func(t *testing.T) {
-		mode := SelectAutoNetworkMode(&containertypes.InspectResponse{
-			HostConfig: &containertypes.HostConfig{NetworkMode: "host"},
+		mode := SelectAutoNetworkMode(&mobyContainer.InspectResponse{
+			HostConfig: &mobyContainer.HostConfig{NetworkMode: "host"},
 		})
 
 		require.Equal(t, "host", mode)
 	})
 
 	t.Run("prefers attached custom network over bridge", func(t *testing.T) {
-		mode := SelectAutoNetworkMode(&containertypes.InspectResponse{
-			HostConfig: &containertypes.HostConfig{NetworkMode: "bridge"},
-			NetworkSettings: &containertypes.NetworkSettings{
-				Networks: map[string]*networktypes.EndpointSettings{
+		mode := SelectAutoNetworkMode(&mobyContainer.InspectResponse{
+			HostConfig: &mobyContainer.HostConfig{NetworkMode: "bridge"},
+			NetworkSettings: &mobyContainer.NetworkSettings{
+				Networks: map[string]*mobyNetwork.EndpointSettings{
 					"bridge":          {},
 					"arcane-internal": {},
 				},
@@ -36,10 +36,10 @@ func TestSelectAutoNetworkMode(t *testing.T) {
 	})
 
 	t.Run("falls back to bridge when no custom network is attached", func(t *testing.T) {
-		mode := SelectAutoNetworkMode(&containertypes.InspectResponse{
-			HostConfig: &containertypes.HostConfig{NetworkMode: "bridge"},
-			NetworkSettings: &containertypes.NetworkSettings{
-				Networks: map[string]*networktypes.EndpointSettings{
+		mode := SelectAutoNetworkMode(&mobyContainer.InspectResponse{
+			HostConfig: &mobyContainer.HostConfig{NetworkMode: "bridge"},
+			NetworkSettings: &mobyContainer.NetworkSettings{
+				Networks: map[string]*mobyNetwork.EndpointSettings{
 					"bridge": {},
 				},
 			},
@@ -52,9 +52,9 @@ func TestSelectAutoNetworkMode(t *testing.T) {
 func TestSelectDockerHostReachableNetworkMode(t *testing.T) {
 	// Server container on an external tunnel network plus a compose-prefixed
 	// socket-proxy network. Plain alphabetical selection picks the tunnel (#3533).
-	inspect := &containertypes.InspectResponse{
-		NetworkSettings: &containertypes.NetworkSettings{
-			Networks: map[string]*networktypes.EndpointSettings{
+	inspect := &mobyContainer.InspectResponse{
+		NetworkSettings: &mobyContainer.NetworkSettings{
+			Networks: map[string]*mobyNetwork.EndpointSettings{
 				"cloudflare-tunnel":       {},
 				"myproj_socket-proxy-net": {},
 			},
@@ -72,9 +72,9 @@ func TestSelectDockerHostReachableNetworkMode(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	dockerClient, err := client.New(
-		client.WithHost("tcp://"+strings.TrimPrefix(server.URL, "http://")),
-		client.WithAPIVersion("1.41"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost("tcp://"+strings.TrimPrefix(server.URL, "http://")),
+		mobyClient.WithAPIVersion("1.41"),
 	)
 	require.NoError(t, err)
 	defer func() { _ = dockerClient.Close() }()

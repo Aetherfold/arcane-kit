@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/mount"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyMount "github.com/moby/moby/api/types/mount"
 
 	"kit.getarcane.app"
 )
@@ -37,7 +37,7 @@ import (
 //
 // Returns nil if no mount destination is a prefix of containerPath or if
 // the matching mount is of an unsupported type.
-func MountForSubpath(mounts []container.MountPoint, containerPath, target string) *mount.Mount {
+func MountForSubpath(mounts []mobyContainer.MountPoint, containerPath, target string) *mobyMount.Mount {
 	best, relative, ok := findCoveringMount(mounts, containerPath)
 	if !ok {
 		return nil
@@ -52,7 +52,7 @@ func MountForSubpath(mounts []container.MountPoint, containerPath, target string
 // mounted whole at target, plus containerPath's path relative to that mount.
 // Unlike MountForSubpath the subpath need not exist yet, so restores can create
 // it. Returns nil when no bind or volume mount covers containerPath.
-func MountForEnclosingPath(mounts []container.MountPoint, containerPath, target string) (*mount.Mount, string) {
+func MountForEnclosingPath(mounts []mobyContainer.MountPoint, containerPath, target string) (*mobyMount.Mount, string) {
 	best, relative, ok := findCoveringMount(mounts, containerPath)
 	if !ok {
 		return nil, ""
@@ -64,13 +64,13 @@ func MountForEnclosingPath(mounts []container.MountPoint, containerPath, target 
 	return enclosing, relative
 }
 
-func findCoveringMount(mounts []container.MountPoint, containerPath string) (*container.MountPoint, string, bool) {
+func findCoveringMount(mounts []mobyContainer.MountPoint, containerPath string) (*mobyContainer.MountPoint, string, bool) {
 	if strings.TrimSpace(containerPath) == "" {
 		return nil, "", false
 	}
 	cleaned := path.Clean(containerPath)
 
-	var best *container.MountPoint
+	var best *mobyContainer.MountPoint
 	for i := range mounts {
 		m := &mounts[i]
 		if m.Destination == "" || !pathHasPrefix(cleaned, m.Destination) {
@@ -91,29 +91,29 @@ func findCoveringMount(mounts []container.MountPoint, containerPath string) (*co
 	return best, relative, true
 }
 
-func buildMirrorMount(mp container.MountPoint, target, subpath string) *mount.Mount {
+func buildMirrorMount(mp mobyContainer.MountPoint, target, subpath string) *mobyMount.Mount {
 	switch mp.Type { //nolint:exhaustive // only bind and volume mounts are translatable; the default returns nil for the rest
-	case mount.TypeBind:
+	case mobyMount.TypeBind:
 		if strings.TrimSpace(mp.Source) == "" {
 			return nil
 		}
-		return &mount.Mount{
-			Type:        mount.TypeBind,
+		return &mobyMount.Mount{
+			Type:        mobyMount.TypeBind,
 			Source:      kit.Ternary(subpath != "", strings.TrimRight(mp.Source, "/")+"/"+subpath, mp.Source),
 			Target:      target,
 			ReadOnly:    !mp.RW,
-			BindOptions: kit.Ternary(mp.Propagation == "", nil, &mount.BindOptions{Propagation: mp.Propagation}),
+			BindOptions: kit.Ternary(mp.Propagation == "", nil, &mobyMount.BindOptions{Propagation: mp.Propagation}),
 		}
-	case mount.TypeVolume:
+	case mobyMount.TypeVolume:
 		if strings.TrimSpace(mp.Name) == "" {
 			return nil
 		}
-		return &mount.Mount{
-			Type:          mount.TypeVolume,
+		return &mobyMount.Mount{
+			Type:          mobyMount.TypeVolume,
 			Source:        mp.Name,
 			Target:        target,
 			ReadOnly:      !mp.RW,
-			VolumeOptions: kit.Ternary(subpath == "", nil, &mount.VolumeOptions{Subpath: subpath}),
+			VolumeOptions: kit.Ternary(subpath == "", nil, &mobyMount.VolumeOptions{Subpath: subpath}),
 		}
 	default:
 		return nil
@@ -124,12 +124,12 @@ func buildMirrorMount(mp container.MountPoint, target, subpath string) *mount.Mo
 // strictly below containerPath, re-targeted beneath target, so a helper
 // container sees the same tree the current container does. Parents precede
 // their children; unsupported mount types are skipped.
-func NestedMounts(mounts []container.MountPoint, containerPath, target string) []mount.Mount {
+func NestedMounts(mounts []mobyContainer.MountPoint, containerPath, target string) []mobyMount.Mount {
 	containerPath = strings.TrimRight(containerPath, "/")
 	if containerPath == "" {
 		return nil
 	}
-	var nested []mount.Mount
+	var nested []mobyMount.Mount
 	for _, m := range mounts {
 		if m.Destination == containerPath || !pathHasPrefix(m.Destination, containerPath) {
 			continue
@@ -139,7 +139,7 @@ func NestedMounts(mounts []container.MountPoint, containerPath, target string) [
 			nested = append(nested, *mirrored)
 		}
 	}
-	slices.SortStableFunc(nested, func(a, b mount.Mount) int { return len(a.Target) - len(b.Target) })
+	slices.SortStableFunc(nested, func(a, b mobyMount.Mount) int { return len(a.Target) - len(b.Target) })
 	return nested
 }
 
@@ -159,7 +159,7 @@ func pathHasPrefix(containerPath, prefix string) bool {
 //
 // It currently supports bind and named volume mounts. If target is empty, destination
 // is used as the target.
-func MountForDestination(mounts []container.MountPoint, destination, target string) *mount.Mount {
+func MountForDestination(mounts []mobyContainer.MountPoint, destination, target string) *mobyMount.Mount {
 	if strings.TrimSpace(destination) == "" {
 		return nil
 	}
@@ -178,12 +178,12 @@ func MountForDestination(mounts []container.MountPoint, destination, target stri
 
 // PreserveVolumeMounts returns cloned binds and mounts with every inspected
 // volume pinned to its name, so a recreate reuses it instead of a new anonymous one.
-func PreserveVolumeMounts(ctx context.Context, binds []string, mounts []mount.Mount, mountPoints []container.MountPoint) ([]string, []mount.Mount, error) {
+func PreserveVolumeMounts(ctx context.Context, binds []string, mounts []mobyMount.Mount, mountPoints []mobyContainer.MountPoint) ([]string, []mobyMount.Mount, error) {
 	binds = slices.Clone(binds)
 	mounts = slices.Clone(mounts)
 
 	for _, mp := range mountPoints {
-		if mp.Type != mount.TypeVolume {
+		if mp.Type != mobyMount.TypeVolume {
 			continue
 		}
 		destination := path.Clean(mp.Destination)
@@ -192,11 +192,11 @@ func PreserveVolumeMounts(ctx context.Context, binds []string, mounts []mount.Mo
 			return nil, nil, fmt.Errorf("volume mounted at %s has no volume name", destination)
 		}
 
-		mountIndex := slices.IndexFunc(mounts, func(m mount.Mount) bool {
+		mountIndex := slices.IndexFunc(mounts, func(m mobyMount.Mount) bool {
 			return path.Clean(m.Target) == destination
 		})
 		if mountIndex >= 0 {
-			if mounts[mountIndex].Type == mount.TypeVolume {
+			if mounts[mountIndex].Type == mobyMount.TypeVolume {
 				mounts[mountIndex].Source = volumeName // keep: in-place update of the cloned slice preserves every other Mount field
 			}
 			slog.InfoContext(ctx, "Preserving volume via mount", "destination", destination, "volume", volumeName)

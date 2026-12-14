@@ -7,7 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/moby/moby/api/types/events"
+	mobyEvents "github.com/moby/moby/api/types/events"
 
 	"kit.getarcane.app/docker/streams/internal/buffer"
 )
@@ -17,7 +17,7 @@ type (
 	Config struct {
 		// OnDrop observes messages that could not be delivered to a full
 		// subscriber channel. Nil ignores drops.
-		OnDrop func(events.Message)
+		OnDrop func(mobyEvents.Message)
 	}
 
 	// SubscribeOptions configures one subscription. The zero value is valid.
@@ -30,12 +30,12 @@ type (
 	// DockerEventBus is an in-process fan-out point for Docker daemon events.
 	DockerEventBus struct {
 		state      atomic.Pointer[dockerEventBusState]
-		onDrop     func(events.Message)
+		onDrop     func(mobyEvents.Message)
 		deliveryMu sync.RWMutex
 	}
 
 	dockerEventBusState struct {
-		subscribers map[events.Type][]chan events.Message
+		subscribers map[mobyEvents.Type][]chan mobyEvents.Message
 		closed      bool
 	}
 )
@@ -48,14 +48,14 @@ const (
 func NewDockerEventBus(cfg Config) *DockerEventBus {
 	b := &DockerEventBus{onDrop: cfg.OnDrop}
 	b.state.Store(&dockerEventBusState{
-		subscribers: make(map[events.Type][]chan events.Message),
+		subscribers: make(map[mobyEvents.Type][]chan mobyEvents.Message),
 	})
 	return b
 }
 
 // Subscribe registers for messages of eventType. Delivery is non-blocking.
-func (b *DockerEventBus) Subscribe(eventType events.Type, opts SubscribeOptions) (<-chan events.Message, func()) {
-	ch := make(chan events.Message, buffer.Size(opts.Buffer, defaultSubscriberBuffer))
+func (b *DockerEventBus) Subscribe(eventType mobyEvents.Type, opts SubscribeOptions) (<-chan mobyEvents.Message, func()) {
+	ch := make(chan mobyEvents.Message, buffer.Size(opts.Buffer, defaultSubscriberBuffer))
 	if b == nil {
 		close(ch)
 		return ch, func() {}
@@ -102,7 +102,7 @@ func (b *DockerEventBus) Subscribe(eventType events.Type, opts SubscribeOptions)
 }
 
 // Publish fans out msg to subscribers of msg.Type.
-func (b *DockerEventBus) Publish(msg events.Message) {
+func (b *DockerEventBus) Publish(msg mobyEvents.Message) {
 	if b == nil {
 		return
 	}
@@ -171,7 +171,7 @@ func (b *DockerEventBus) loadState() *dockerEventBusState {
 		}
 
 		initial := &dockerEventBusState{
-			subscribers: make(map[events.Type][]chan events.Message),
+			subscribers: make(map[mobyEvents.Type][]chan mobyEvents.Message),
 		}
 		if b.state.CompareAndSwap(nil, initial) {
 			return initial

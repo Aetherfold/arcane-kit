@@ -2,7 +2,7 @@ package compat
 
 import (
 	"context"
-	jsonv1 "encoding/json"
+	jsonV1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	containertypes "github.com/moby/moby/api/types/container"
-	systemtypes "github.com/moby/moby/api/types/system"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobySystem "github.com/moby/moby/api/types/system"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
@@ -29,7 +29,7 @@ type (
 
 // DetectEngineCompatibility derives the engine name from the daemon's version
 // and info responses, checking the platform, components, and OS markers in order.
-func DetectEngineCompatibility(version client.ServerVersionResult, info systemtypes.Info) EngineCompatibilityInfo {
+func DetectEngineCompatibility(version mobyClient.ServerVersionResult, info mobySystem.Info) EngineCompatibilityInfo {
 	candidates := []string{version.Platform.Name}
 	for _, component := range version.Components {
 		candidates = append(candidates, component.Name)
@@ -55,7 +55,7 @@ func DetectEngineCompatibility(version client.ServerVersionResult, info systemty
 // SanitizeRecreateHostConfig removes recreate options the engine rejects:
 // Podman on cgroup v2 refuses MemorySwappiness. It reports whether anything
 // was removed.
-func (e EngineCompatibilityInfo) SanitizeRecreateHostConfig(hostConfig *containertypes.HostConfig) bool {
+func (e EngineCompatibilityInfo) SanitizeRecreateHostConfig(hostConfig *mobyContainer.HostConfig) bool {
 	if hostConfig == nil || !strings.EqualFold(strings.TrimSpace(e.Name), "podman") ||
 		strings.TrimPrefix(strings.ToLower(strings.TrimSpace(e.CgroupVersion)), "v") != "2" || hostConfig.MemorySwappiness == nil {
 		return false
@@ -69,19 +69,19 @@ func (e EngineCompatibilityInfo) SanitizeRecreateHostConfig(hostConfig *containe
 // was removed, and the engine details behind that decision.
 func PrepareRecreateHostConfigForEngine(
 	ctx context.Context,
-	dockerClient client.APIClient,
+	dockerClient mobyClient.APIClient,
 	containerID string,
-	hostConfig *containertypes.HostConfig,
-) (*containertypes.HostConfig, bool, EngineCompatibilityInfo, error) {
+	hostConfig *mobyContainer.HostConfig,
+) (*mobyContainer.HostConfig, bool, EngineCompatibilityInfo, error) {
 	if hostConfig == nil {
 		return nil, false, EngineCompatibilityInfo{}, nil
 	}
 	cloned := new(*hostConfig)
-	serverVersion, err := dockerClient.ServerVersion(ctx, client.ServerVersionOptions{})
+	serverVersion, err := dockerClient.ServerVersion(ctx, mobyClient.ServerVersionOptions{})
 	if err != nil {
 		return cloned, false, EngineCompatibilityInfo{}, err
 	}
-	infoResult, err := dockerClient.Info(ctx, client.InfoOptions{})
+	infoResult, err := dockerClient.Info(ctx, mobyClient.InfoOptions{})
 	if err != nil {
 		return cloned, false, EngineCompatibilityInfo{}, err
 	}
@@ -102,7 +102,7 @@ func PrepareRecreateHostConfigForEngine(
 			}
 		}
 	}
-	if err = json.Unmarshal(raw, &inspect, jsonv1.DefaultOptionsV1()); err != nil {
+	if err = json.Unmarshal(raw, &inspect, jsonV1.DefaultOptionsV1()); err != nil {
 		return cloned, sanitized, engine, fmt.Errorf("decode podman user namespace of %s: %w", containerID, err)
 	}
 	usernsMode, err := keepIDUsernsMode(inspect.HostConfig.IDMappings.UIDMap, inspect.HostConfig.IDMappings.GIDMap)
@@ -113,7 +113,7 @@ func PrepareRecreateHostConfigForEngine(
 	return cloned, sanitized, engine, nil
 }
 
-func keepIDUsernsMode(uidMap, gidMap []string) (containertypes.UsernsMode, error) {
+func keepIDUsernsMode(uidMap, gidMap []string) (mobyContainer.UsernsMode, error) {
 	keepID := func(kind string, entries []string) (uint64, error) {
 		for _, entry := range entries {
 			fields := strings.Split(strings.TrimSpace(entry), ":")
@@ -142,5 +142,5 @@ func keepIDUsernsMode(uidMap, gidMap []string) (containertypes.UsernsMode, error
 	if err != nil {
 		return "", err
 	}
-	return containertypes.UsernsMode(fmt.Sprintf("keep-id:uid=%d,gid=%d", uid, gid)), nil
+	return mobyContainer.UsernsMode(fmt.Sprintf("keep-id:uid=%d,gid=%d", uid, gid)), nil
 }

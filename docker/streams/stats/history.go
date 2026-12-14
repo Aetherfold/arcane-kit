@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	dockercontainer "github.com/moby/moby/api/types/container"
+	mobyContainer "github.com/moby/moby/api/types/container"
 
 	"kit.getarcane.app"
 )
@@ -23,7 +23,7 @@ type (
 	// StatsStreamPayload is a container stats stream payload.
 	StatsStreamPayload struct {
 		StatsHistory []StatsHistorySample `json:"statsHistory,omitempty"`
-		dockercontainer.StatsResponse
+		mobyContainer.StatsResponse
 		CurrentHistorySample StatsHistorySample `json:"currentHistorySample"`
 	}
 
@@ -87,7 +87,7 @@ func NewStore(cfg StoreConfig) *Store {
 // shape. CPU percentage intentionally uses cpuDelta/systemDelta without Docker
 // CLI's OnlineCPUs multiplier, preserving Arcane's historical 0-100 normalized
 // chart scale.
-func BuildSample(stats dockercontainer.StatsResponse) StatsHistorySample {
+func BuildSample(stats mobyContainer.StatsResponse) StatsHistorySample {
 	usage := calculateMemoryUsage(stats)
 	return StatsHistorySample{
 		CPUTenths: uint16(math.Round(func() float64 {
@@ -219,7 +219,7 @@ func (s *Store) pruneLocked(now time.Time) {
 	}
 }
 
-func calculateMemoryUsage(stats dockercontainer.StatsResponse) uint64 {
+func calculateMemoryUsage(stats mobyContainer.StatsResponse) uint64 {
 	usage := stats.MemoryStats.Usage
 	for _, key := range []string{"total_inactive_file", "inactive_file"} {
 		if inactive, ok := stats.MemoryStats.Stats[key]; ok && inactive < usage {

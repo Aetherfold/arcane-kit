@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 )
@@ -21,7 +21,7 @@ type (
 	// CreateRequest is the container ContainerCreateWithCompatibility creates.
 	CreateRequest struct {
 		// Options are the create options before any compatibility shim is applied.
-		Options client.ContainerCreateOptions
+		Options mobyClient.ContainerCreateOptions
 		// APIVersion is the daemon API version the shims target. Empty detects it
 		// with DetectDockerAPIVersion.
 		APIVersion string
@@ -43,11 +43,11 @@ const (
 
 // DetectDockerAPIVersion returns the client's negotiated API version, falling
 // back to the daemon-reported version when the client has none yet.
-func DetectDockerAPIVersion(ctx context.Context, dockerClient client.APIClient) string {
+func DetectDockerAPIVersion(ctx context.Context, dockerClient mobyClient.APIClient) string {
 	if version := strings.TrimSpace(dockerClient.ClientVersion()); version != "" {
 		return version
 	}
-	serverVersion, err := dockerClient.ServerVersion(ctx, client.ServerVersionOptions{})
+	serverVersion, err := dockerClient.ServerVersion(ctx, mobyClient.ServerVersionOptions{})
 	if err != nil {
 		return ""
 	}
@@ -80,11 +80,11 @@ func IsDockerAPIVersionAtLeast(current, minimum string) bool {
 // SanitizeContainerCreateEndpointSettingsForDockerAPI deep-copies endpoint
 // settings and drops per-network MAC addresses on daemons older than
 // NetworkScopedMacAddressMinAPIVersion.
-func SanitizeContainerCreateEndpointSettingsForDockerAPI(endpoints map[string]*network.EndpointSettings, apiVersion string) map[string]*network.EndpointSettings {
+func SanitizeContainerCreateEndpointSettingsForDockerAPI(endpoints map[string]*mobyNetwork.EndpointSettings, apiVersion string) map[string]*mobyNetwork.EndpointSettings {
 	if len(endpoints) == 0 {
 		return nil
 	}
-	cloned := make(map[string]*network.EndpointSettings, len(endpoints))
+	cloned := make(map[string]*mobyNetwork.EndpointSettings, len(endpoints))
 	for name, endpoint := range endpoints {
 		cloned[name] = endpoint.Copy()
 		if cloned[name] != nil && !IsDockerAPIVersionAtLeast(apiVersion, NetworkScopedMacAddressMinAPIVersion) {
@@ -101,36 +101,36 @@ func SanitizeContainerCreateEndpointSettingsForDockerAPI(endpoints map[string]*n
 // named NetworkMode when it has an endpoint, or the first endpoint by name
 // when NetworkMode is unset; host, none, container, and unknown named modes
 // leave the request untouched.
-func PrepareContainerCreateOptionsForDockerAPI(options client.ContainerCreateOptions, apiVersion string) (client.ContainerCreateOptions, map[string]*network.EndpointSettings) {
+func PrepareContainerCreateOptionsForDockerAPI(options mobyClient.ContainerCreateOptions, apiVersion string) (mobyClient.ContainerCreateOptions, map[string]*mobyNetwork.EndpointSettings) {
 	if IsDockerAPIVersionAtLeast(apiVersion, MultiEndpointContainerCreateMinAPIVersion) || len(kit.FromPtr(options.NetworkingConfig).EndpointsConfig) <= 1 {
 		return options, nil
 	}
 	endpoints := options.NetworkingConfig.EndpointsConfig
 
 	primary := slices.Sorted(maps.Keys(endpoints))[0]
-	if mode := container.NetworkMode(strings.TrimSpace(string(kit.FromPtr(options.HostConfig).NetworkMode))); mode != "" {
+	if mode := mobyContainer.NetworkMode(strings.TrimSpace(string(kit.FromPtr(options.HostConfig).NetworkMode))); mode != "" {
 		if _, ok := endpoints[string(mode)]; !ok || mode.IsHost() || mode.IsNone() || mode.IsContainer() {
 			return options, nil
 		}
 		primary = string(mode)
 	}
 
-	extra := make(map[string]*network.EndpointSettings, len(endpoints)-1)
+	extra := make(map[string]*mobyNetwork.EndpointSettings, len(endpoints)-1)
 	for name, endpoint := range endpoints {
 		if name != primary {
 			extra[name] = endpoint.Copy()
 		}
 	}
-	return client.ContainerCreateOptions{
+	return mobyClient.ContainerCreateOptions{
 		Config: options.Config,
-		HostConfig: func() *container.HostConfig {
+		HostConfig: func() *mobyContainer.HostConfig {
 			hostConfig := kit.FromPtr(options.HostConfig)
 			// keep: HostConfig is too large to rebuild as a literal
-			hostConfig.NetworkMode = kit.Ternary(strings.TrimSpace(string(hostConfig.NetworkMode)) == "", container.NetworkMode(primary), hostConfig.NetworkMode)
+			hostConfig.NetworkMode = kit.Ternary(strings.TrimSpace(string(hostConfig.NetworkMode)) == "", mobyContainer.NetworkMode(primary), hostConfig.NetworkMode)
 			return &hostConfig
 		}(),
-		NetworkingConfig: &network.NetworkingConfig{
-			EndpointsConfig: map[string]*network.EndpointSettings{primary: endpoints[primary].Copy()},
+		NetworkingConfig: &mobyNetwork.NetworkingConfig{
+			EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{primary: endpoints[primary].Copy()},
 		},
 		Platform: options.Platform,
 		Name:     options.Name,
@@ -140,12 +140,12 @@ func PrepareContainerCreateOptionsForDockerAPI(options client.ContainerCreateOpt
 
 // ConnectContainerExtraNetworksForDockerAPI attaches, in name order, the
 // endpoints withheld from ContainerCreate. Call it after create and before start.
-func ConnectContainerExtraNetworksForDockerAPI(ctx context.Context, dockerClient client.APIClient, containerID string, endpoints map[string]*network.EndpointSettings) error {
+func ConnectContainerExtraNetworksForDockerAPI(ctx context.Context, dockerClient mobyClient.APIClient, containerID string, endpoints map[string]*mobyNetwork.EndpointSettings) error {
 	if strings.TrimSpace(containerID) == "" {
 		return nil
 	}
 	for _, name := range slices.Sorted(maps.Keys(endpoints)) {
-		_, err := dockerClient.NetworkConnect(ctx, name, client.NetworkConnectOptions{Container: containerID, EndpointConfig: endpoints[name].Copy()})
+		_, err := dockerClient.NetworkConnect(ctx, name, mobyClient.NetworkConnectOptions{Container: containerID, EndpointConfig: endpoints[name].Copy()})
 		if err != nil {
 			return fmt.Errorf("connect network %s: %w", name, err)
 		}
@@ -153,7 +153,7 @@ func ConnectContainerExtraNetworksForDockerAPI(ctx context.Context, dockerClient
 	return nil
 }
 
-func (r CreateRequest) apiVersion(ctx context.Context, dockerClient client.APIClient) string {
+func (r CreateRequest) apiVersion(ctx context.Context, dockerClient mobyClient.APIClient) string {
 	if r.APIVersion != "" {
 		return r.APIVersion
 	}
@@ -165,16 +165,16 @@ func (r CreateRequest) apiVersion(ctx context.Context, dockerClient client.APICl
 // returning and removing the container when an attachment fails. The removal
 // ignores ctx cancellation, since an attachment that failed because ctx expired
 // must still not leave the half-connected container behind.
-func ContainerCreateWithCompatibility(ctx context.Context, dockerClient client.APIClient, req CreateRequest) (client.ContainerCreateResult, error) {
+func ContainerCreateWithCompatibility(ctx context.Context, dockerClient mobyClient.APIClient, req CreateRequest) (mobyClient.ContainerCreateResult, error) {
 	adjusted, extra := PrepareContainerCreateOptionsForDockerAPI(req.Options, req.apiVersion(ctx, dockerClient))
 	result, err := dockerClient.ContainerCreate(ctx, adjusted)
 	if err != nil {
-		return client.ContainerCreateResult{}, err
+		return mobyClient.ContainerCreateResult{}, err
 	}
 	err = ConnectContainerExtraNetworksForDockerAPI(ctx, dockerClient, result.ID, extra)
 	if err != nil {
-		_, _ = dockerClient.ContainerRemove(context.WithoutCancel(ctx), result.ID, client.ContainerRemoveOptions{Force: true})
-		return client.ContainerCreateResult{}, err
+		_, _ = dockerClient.ContainerRemove(context.WithoutCancel(ctx), result.ID, mobyClient.ContainerRemoveOptions{Force: true})
+		return mobyClient.ContainerCreateResult{}, err
 	}
 	return result, nil
 }

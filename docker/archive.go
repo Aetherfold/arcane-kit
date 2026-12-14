@@ -11,7 +11,7 @@ import (
 	"path"
 	"slices"
 
-	"github.com/moby/moby/client"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
@@ -23,7 +23,7 @@ type (
 
 var ErrArchiveDirectory = errors.New("path is a directory")
 
-func CopyToContainer(ctx context.Context, dockerClient *client.Client, containerID, destDir string, files map[string][]byte) error {
+func CopyToContainer(ctx context.Context, dockerClient *mobyClient.Client, containerID, destDir string, files map[string][]byte) error {
 	if len(files) == 0 {
 		return nil
 	}
@@ -31,7 +31,7 @@ func CopyToContainer(ctx context.Context, dockerClient *client.Client, container
 	if err != nil {
 		return fmt.Errorf("build archive: %w", err)
 	}
-	if _, copyErr := dockerClient.CopyToContainer(ctx, containerID, client.CopyToContainerOptions{
+	if _, copyErr := dockerClient.CopyToContainer(ctx, containerID, mobyClient.CopyToContainerOptions{
 		DestinationPath: destDir,
 		Content:         archive,
 	}); copyErr != nil {
@@ -40,8 +40,8 @@ func CopyToContainer(ctx context.Context, dockerClient *client.Client, container
 	return nil
 }
 
-func CopyFromContainer(ctx context.Context, dockerClient *client.Client, containerID, sourcePath string) (io.ReadCloser, int64, error) {
-	result, err := dockerClient.CopyFromContainer(ctx, containerID, client.CopyFromContainerOptions{SourcePath: sourcePath})
+func CopyFromContainer(ctx context.Context, dockerClient *mobyClient.Client, containerID, sourcePath string) (io.ReadCloser, int64, error) {
+	result, err := dockerClient.CopyFromContainer(ctx, containerID, mobyClient.CopyFromContainerOptions{SourcePath: sourcePath})
 	if err != nil {
 		return nil, 0, fmt.Errorf("copy archive from container: %w", err)
 	}

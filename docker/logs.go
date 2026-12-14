@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/moby/moby/api/pkg/stdcopy"
+	mobyStdCopy "github.com/moby/moby/api/pkg/stdcopy"
 )
 
 type (
@@ -58,7 +58,7 @@ func StreamMultiplexedLogs(ctx context.Context, logs io.ReadCloser, logsChan cha
 		defer close(copyDone)
 		defer func() { _ = stdoutWriter.Close() }()
 		defer func() { _ = stderrWriter.Close() }()
-		_, err := stdcopy.StdCopy(stdoutWriter, stderrWriter, logs)
+		_, err := mobyStdCopy.StdCopy(stdoutWriter, stderrWriter, logs)
 		if err != nil && !errors.Is(err, io.EOF) && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "error demultiplexing logs", "error", err)
 		}

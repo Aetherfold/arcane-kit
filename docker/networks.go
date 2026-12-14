@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 )
@@ -30,14 +30,14 @@ func IsDefaultNetwork(name string) bool {
 
 // SelectAutoNetworkMode picks the network mode a helper container should share
 // with the inspected container, preferring user-defined networks over defaults.
-func SelectAutoNetworkMode(inspect *container.InspectResponse) string {
+func SelectAutoNetworkMode(inspect *mobyContainer.InspectResponse) string {
 	if inspect == nil {
 		return defaultNetworkMode
 	}
 
 	networkMode := strings.TrimSpace(string(kit.FromPtr(inspect.HostConfig).NetworkMode))
 	if networkMode != "" && networkMode != "default" && networkMode != defaultNetworkMode &&
-		!container.NetworkMode(networkMode).IsContainer() {
+		!mobyContainer.NetworkMode(networkMode).IsContainer() {
 		return networkMode
 	}
 
@@ -51,7 +51,7 @@ func SelectAutoNetworkMode(inspect *container.InspectResponse) string {
 	}
 
 	for _, networkName := range networkNames {
-		if container.NetworkMode(networkName).IsContainer() {
+		if mobyContainer.NetworkMode(networkName).IsContainer() {
 			continue
 		}
 		if networkName == "host" || networkName == "none" || networkName == defaultNetworkMode {
@@ -59,7 +59,7 @@ func SelectAutoNetworkMode(inspect *container.InspectResponse) string {
 		}
 	}
 
-	if networkMode != "" && networkMode != "default" && !container.NetworkMode(networkMode).IsContainer() {
+	if networkMode != "" && networkMode != "default" && !mobyContainer.NetworkMode(networkMode).IsContainer() {
 		return networkMode
 	}
 
@@ -73,7 +73,7 @@ func SelectAutoNetworkMode(inspect *container.InspectResponse) string {
 // network wins. SelectAutoNetworkMode's alphabetical heuristic routinely lands
 // on an unrelated external network on multi-network setups, leaving the helper
 // unable to reach the daemon.
-func SelectDockerHostReachableNetworkMode(ctx context.Context, dockerClient *client.Client, inspect *container.InspectResponse, dockerHost string) string {
+func SelectDockerHostReachableNetworkMode(ctx context.Context, dockerClient *mobyClient.Client, inspect *mobyContainer.InspectResponse, dockerHost string) string {
 	fallback := SelectAutoNetworkMode(inspect)
 
 	parsed, err := url.Parse(strings.TrimSpace(dockerHost))
@@ -81,7 +81,7 @@ func SelectDockerHostReachableNetworkMode(ctx context.Context, dockerClient *cli
 		return fallback
 	}
 
-	list, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{})
+	list, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{})
 	if err != nil {
 		slog.DebugContext(ctx, "select docker-host network: list failed", "error", err)
 		return fallback
@@ -107,7 +107,7 @@ func SelectDockerHostReachableNetworkMode(ctx context.Context, dockerClient *cli
 // ContainerAnswersToHostname reports whether the container is
 // addressable as host on some network: by container name, compose service
 // name, or an endpoint DNS name/alias.
-func ContainerAnswersToHostname(c *container.Summary, host string) bool {
+func ContainerAnswersToHostname(c *mobyContainer.Summary, host string) bool {
 	for _, name := range c.Names {
 		if strings.TrimPrefix(name, "/") == host {
 			return true
@@ -128,7 +128,7 @@ func ContainerAnswersToHostname(c *container.Summary, host string) bool {
 }
 
 // BuildNetworkUsageMaps indexes container network attachments by ID and name.
-func BuildNetworkUsageMaps(containers []container.Summary) (map[string]bool, map[string]bool) {
+func BuildNetworkUsageMaps(containers []mobyContainer.Summary) (map[string]bool, map[string]bool) {
 	inUseByID := make(map[string]bool)
 	inUseByName := make(map[string]bool)
 	for _, c := range containers {

@@ -9,21 +9,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 )
 
 type (
 	fakeClient struct {
-		client.APIClient
-		createResult       client.ContainerCreateResult
+		mobyClient.APIClient
+		createResult       mobyClient.ContainerCreateResult
 		createErr          error
 		connectErrs        map[string]error
 		removeErr          error
-		createCalls        []client.ContainerCreateOptions
+		createCalls        []mobyClient.ContainerCreateOptions
 		connectCalls       []string
-		removeCalls        []client.ContainerRemoveOptions
+		removeCalls        []mobyClient.ContainerRemoveOptions
 		clientVersionCalls int
 		serverVersionCalls int
 	}
@@ -34,33 +34,33 @@ func (f *fakeClient) ClientVersion() string {
 	return ""
 }
 
-func (f *fakeClient) ServerVersion(context.Context, client.ServerVersionOptions) (client.ServerVersionResult, error) {
+func (f *fakeClient) ServerVersion(context.Context, mobyClient.ServerVersionOptions) (mobyClient.ServerVersionResult, error) {
 	f.serverVersionCalls++
-	return client.ServerVersionResult{}, nil
+	return mobyClient.ServerVersionResult{}, nil
 }
 
-func (f *fakeClient) ContainerCreate(_ context.Context, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
+func (f *fakeClient) ContainerCreate(_ context.Context, options mobyClient.ContainerCreateOptions) (mobyClient.ContainerCreateResult, error) {
 	f.createCalls = append(f.createCalls, options)
 	return f.createResult, f.createErr
 }
 
-func (f *fakeClient) NetworkConnect(_ context.Context, name string, _ client.NetworkConnectOptions) (client.NetworkConnectResult, error) {
+func (f *fakeClient) NetworkConnect(_ context.Context, name string, _ mobyClient.NetworkConnectOptions) (mobyClient.NetworkConnectResult, error) {
 	f.connectCalls = append(f.connectCalls, name)
-	return client.NetworkConnectResult{}, f.connectErrs[name]
+	return mobyClient.NetworkConnectResult{}, f.connectErrs[name]
 }
 
-func (f *fakeClient) ContainerRemove(_ context.Context, _ string, options client.ContainerRemoveOptions) (client.ContainerRemoveResult, error) {
+func (f *fakeClient) ContainerRemove(_ context.Context, _ string, options mobyClient.ContainerRemoveOptions) (mobyClient.ContainerRemoveResult, error) {
 	f.removeCalls = append(f.removeCalls, options)
-	return client.ContainerRemoveResult{}, f.removeErr
+	return mobyClient.ContainerRemoveResult{}, f.removeErr
 }
 
-func mustMAC(t *testing.T, addr string) network.HardwareAddr {
+func mustMAC(t *testing.T, addr string) mobyNetwork.HardwareAddr {
 	t.Helper()
 	parsed, err := net.ParseMAC(addr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return network.HardwareAddr(parsed)
+	return mobyNetwork.HardwareAddr(parsed)
 }
 
 func TestIsDockerAPIVersionAtLeast(t *testing.T) {
@@ -93,7 +93,7 @@ func TestIsDockerAPIVersionAtLeast(t *testing.T) {
 func TestSanitizeContainerCreateEndpointSettingsForDockerAPI(t *testing.T) {
 	t.Parallel()
 
-	input := map[string]*network.EndpointSettings{
+	input := map[string]*mobyNetwork.EndpointSettings{
 		"bridge": {
 			Aliases:    []string{"svc", "svc-1"},
 			IPAddress:  netip.MustParseAddr("172.17.0.2"),
@@ -121,7 +121,7 @@ func TestSanitizeContainerCreateEndpointSettingsForDockerAPI(t *testing.T) {
 	if kept := SanitizeContainerCreateEndpointSettingsForDockerAPI(input, "1.44"); kept["bridge"].MacAddress.String() != "02:42:ac:11:00:02" {
 		t.Error("MAC addresses must be kept at API 1.44")
 	}
-	if SanitizeContainerCreateEndpointSettingsForDockerAPI(nil, "1.44") != nil || SanitizeContainerCreateEndpointSettingsForDockerAPI(map[string]*network.EndpointSettings{}, "1.44") != nil {
+	if SanitizeContainerCreateEndpointSettingsForDockerAPI(nil, "1.44") != nil || SanitizeContainerCreateEndpointSettingsForDockerAPI(map[string]*mobyNetwork.EndpointSettings{}, "1.44") != nil {
 		t.Error("empty input must yield nil")
 	}
 }
@@ -129,9 +129,9 @@ func TestSanitizeContainerCreateEndpointSettingsForDockerAPI(t *testing.T) {
 func TestPrepareContainerCreateOptionsForDockerAPI(t *testing.T) {
 	t.Parallel()
 
-	options := client.ContainerCreateOptions{
-		HostConfig: &container.HostConfig{NetworkMode: "synobridge"},
-		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{
+	options := mobyClient.ContainerCreateOptions{
+		HostConfig: &mobyContainer.HostConfig{NetworkMode: "synobridge"},
+		NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{
 			"synobridge":                  {Aliases: []string{"app"}},
 			"nginx-proxy-manager_zbridge": {Aliases: []string{"proxy"}},
 		}},
@@ -163,8 +163,8 @@ func TestPrepareContainerCreateOptionsForDockerAPI(t *testing.T) {
 
 	t.Run("uses first network by name when mode is unset", func(t *testing.T) {
 		t.Parallel()
-		adjusted, extras := PrepareContainerCreateOptionsForDockerAPI(client.ContainerCreateOptions{
-			NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{"znet": {}, "anet": {}}},
+		adjusted, extras := PrepareContainerCreateOptionsForDockerAPI(mobyClient.ContainerCreateOptions{
+			NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{"znet": {}, "anet": {}}},
 		}, "1.43")
 		if adjusted.HostConfig == nil || adjusted.HostConfig.NetworkMode != "anet" {
 			t.Fatalf("host config = %+v, want NetworkMode anet", adjusted.HostConfig)
@@ -179,9 +179,9 @@ func TestPrepareContainerCreateOptionsForDockerAPI(t *testing.T) {
 
 	t.Run("leaves create options unchanged when named network mode is missing from endpoints", func(t *testing.T) {
 		t.Parallel()
-		missing := client.ContainerCreateOptions{
-			HostConfig:       &container.HostConfig{NetworkMode: "mynetwork"},
-			NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{"anet": {}, "znet": {}}},
+		missing := mobyClient.ContainerCreateOptions{
+			HostConfig:       &mobyContainer.HostConfig{NetworkMode: "mynetwork"},
+			NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{"anet": {}, "znet": {}}},
 		}
 		adjusted, extras := PrepareContainerCreateOptionsForDockerAPI(missing, "1.43")
 		if adjusted.HostConfig.NetworkMode != "mynetwork" || len(adjusted.NetworkingConfig.EndpointsConfig) != 2 || extras != nil {
@@ -195,9 +195,9 @@ func TestContainerCreateWithCompatibility(t *testing.T) {
 
 	t.Run("uses provided api version without re-detecting it", func(t *testing.T) {
 		t.Parallel()
-		fake := &fakeClient{createResult: client.ContainerCreateResult{ID: "created"}}
+		fake := &fakeClient{createResult: mobyClient.ContainerCreateResult{ID: "created"}}
 		result, err := ContainerCreateWithCompatibility(t.Context(), fake, CreateRequest{
-			Options:    client.ContainerCreateOptions{Config: &container.Config{Image: "nginx:latest"}},
+			Options:    mobyClient.ContainerCreateOptions{Config: &mobyContainer.Config{Image: "nginx:latest"}},
 			APIVersion: "1.44",
 		})
 		if err != nil || result.ID != "created" {
@@ -210,11 +210,11 @@ func TestContainerCreateWithCompatibility(t *testing.T) {
 
 	t.Run("removes created container when a later network attach fails", func(t *testing.T) {
 		t.Parallel()
-		fake := &fakeClient{createResult: client.ContainerCreateResult{ID: "created-container"}, connectErrs: map[string]error{"cnet": errors.New("boom")}}
+		fake := &fakeClient{createResult: mobyClient.ContainerCreateResult{ID: "created-container"}, connectErrs: map[string]error{"cnet": errors.New("boom")}}
 		_, err := ContainerCreateWithCompatibility(t.Context(), fake, CreateRequest{
-			Options: client.ContainerCreateOptions{
-				HostConfig:       &container.HostConfig{NetworkMode: "anet"},
-				NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{"anet": {}, "bnet": {}, "cnet": {}, "dnet": {}}},
+			Options: mobyClient.ContainerCreateOptions{
+				HostConfig:       &mobyContainer.HostConfig{NetworkMode: "anet"},
+				NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{"anet": {}, "bnet": {}, "cnet": {}, "dnet": {}}},
 			},
 			APIVersion: "1.43",
 		})
@@ -233,14 +233,14 @@ func TestContainerCreateWithCompatibility(t *testing.T) {
 		t.Parallel()
 		connectErr, removeErr := errors.New("connect-boom"), errors.New("remove-boom")
 		fake := &fakeClient{
-			createResult: client.ContainerCreateResult{ID: "created-container"},
+			createResult: mobyClient.ContainerCreateResult{ID: "created-container"},
 			connectErrs:  map[string]error{"bnet": connectErr},
 			removeErr:    removeErr,
 		}
 		_, err := ContainerCreateWithCompatibility(t.Context(), fake, CreateRequest{
-			Options: client.ContainerCreateOptions{
-				HostConfig:       &container.HostConfig{NetworkMode: "anet"},
-				NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{"anet": {}, "bnet": {}}},
+			Options: mobyClient.ContainerCreateOptions{
+				HostConfig:       &mobyContainer.HostConfig{NetworkMode: "anet"},
+				NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{"anet": {}, "bnet": {}}},
 			},
 			APIVersion: "1.43",
 		})

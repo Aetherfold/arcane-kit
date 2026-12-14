@@ -1,7 +1,7 @@
 package logs
 
 import (
-	json "encoding/json/v2"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"

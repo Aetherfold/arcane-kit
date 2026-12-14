@@ -9,10 +9,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/mount"
-	"github.com/moby/moby/api/types/volume"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyMount "github.com/moby/moby/api/types/mount"
+	mobyVolume "github.com/moby/moby/api/types/volume"
+	mobyClient "github.com/moby/moby/client"
 	"github.com/samber/mo"
 
 	"kit.getarcane.app"
@@ -31,7 +31,7 @@ type (
 	// VolumeUsageCache caches Docker daemon volume usage snapshots per daemon host,
 	// sharing in-flight refreshes across concurrent callers.
 	VolumeUsageCache struct {
-		cache          *cache.Cache[string, []volume.Volume]
+		cache          *cache.Cache[string, []mobyVolume.Volume]
 		logger         *slog.Logger
 		refreshTimeout time.Duration
 	}
@@ -46,10 +46,10 @@ const (
 // NewVolumeUsageCache constructs a VolumeUsageCache with the given configuration.
 func NewVolumeUsageCache(cfg VolumeUsageCacheConfig) *VolumeUsageCache {
 	return &VolumeUsageCache{
-		cache: &cache.Cache[string, []volume.Volume]{
+		cache: &cache.Cache[string, []mobyVolume.Volume]{
 			Capacity: kit.Ternary(cfg.Capacity > 0, cfg.Capacity, defaultVolumeUsageCacheCapacity),
 			TTL:      kit.Ternary(cfg.TTL > 0, cfg.TTL, volumeUsageCacheTTL),
-			Clone:    slices.Clone[[]volume.Volume],
+			Clone:    slices.Clone[[]mobyVolume.Volume],
 		},
 		logger:         cmp.Or(cfg.Logger, slog.Default()),
 		refreshTimeout: kit.Ternary(cfg.RefreshTimeout > 0, cfg.RefreshTimeout, volumeUsageRefreshFallbackTimeout),
@@ -58,7 +58,7 @@ func NewVolumeUsageCache(cfg VolumeUsageCacheConfig) *VolumeUsageCache {
 
 // Get returns current volume usage data, sharing an in-flight refresh with
 // concurrent callers while allowing each caller to honor its own context.
-func (c *VolumeUsageCache) Get(ctx context.Context, dockerClient *client.Client) ([]volume.Volume, error) {
+func (c *VolumeUsageCache) Get(ctx context.Context, dockerClient *mobyClient.Client) ([]mobyVolume.Volume, error) {
 	if dockerClient == nil {
 		return nil, errors.New("failed to get disk usage: Docker client is nil")
 	}
@@ -72,7 +72,7 @@ func (c *VolumeUsageCache) Get(ctx context.Context, dockerClient *client.Client)
 
 	type refreshResult struct {
 		err     error
-		volumes []volume.Volume
+		volumes []mobyVolume.Volume
 		found   bool
 	}
 	result := make(chan refreshResult, 1)
@@ -111,9 +111,9 @@ func (c *VolumeUsageCache) Get(ctx context.Context, dockerClient *client.Client)
 
 // GetStaleWhileRevalidate returns immediately with any cached snapshot and
 // starts a bounded refresh when the snapshot is stale or missing.
-func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerClient *client.Client) mo.Option[[]volume.Volume] {
+func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerClient *mobyClient.Client) mo.Option[[]mobyVolume.Volume] {
 	if dockerClient == nil {
-		return mo.None[[]volume.Volume]()
+		return mo.None[[]mobyVolume.Volume]()
 	}
 
 	key := volumeUsageCacheKey(dockerClient)
@@ -141,13 +141,13 @@ func (c *VolumeUsageCache) GetStaleWhileRevalidate(ctx context.Context, dockerCl
 		}
 	}()
 	if !found {
-		return mo.None[[]volume.Volume]()
+		return mo.None[[]mobyVolume.Volume]()
 	}
 	return mo.Some(cached)
 }
 
 // Invalidate removes cached usage data for the Docker daemon used by dockerClient.
-func (c *VolumeUsageCache) Invalidate(dockerClient *client.Client) {
+func (c *VolumeUsageCache) Invalidate(dockerClient *mobyClient.Client) {
 	if dockerClient == nil {
 		return
 	}
@@ -159,20 +159,20 @@ func (c *VolumeUsageCache) refreshContext(ctx context.Context) (context.Context,
 	return context.WithTimeout(context.WithoutCancel(ctx), c.refreshTimeout)
 }
 
-func (c *VolumeUsageCache) load(refreshCtx context.Context, dockerClient *client.Client, key string) ([]volume.Volume, bool, error) {
-	return c.cache.GetOrLoad(key, func(string) ([]volume.Volume, bool, error) {
+func (c *VolumeUsageCache) load(refreshCtx context.Context, dockerClient *mobyClient.Client, key string) ([]mobyVolume.Volume, bool, error) {
+	return c.cache.GetOrLoad(key, func(string) ([]mobyVolume.Volume, bool, error) {
 		loaded, loadErr := FetchVolumeUsageData(refreshCtx, dockerClient)
 		return loaded, loadErr == nil, loadErr
 	})
 }
 
-func volumeUsageCacheKey(dockerClient *client.Client) string {
+func volumeUsageCacheKey(dockerClient *mobyClient.Client) string {
 	return cmp.Or(dockerClient.DaemonHost(), fmt.Sprintf("client:%p", dockerClient))
 }
 
 // FetchVolumeUsageData queries the daemon for volume usage, bypassing the cache.
-func FetchVolumeUsageData(ctx context.Context, dockerClient *client.Client) ([]volume.Volume, error) {
-	diskUsage, err := dockerClient.DiskUsage(ctx, client.DiskUsageOptions{
+func FetchVolumeUsageData(ctx context.Context, dockerClient *mobyClient.Client) ([]mobyVolume.Volume, error) {
+	diskUsage, err := dockerClient.DiskUsage(ctx, mobyClient.DiskUsageOptions{
 		Volumes: true,
 		Verbose: true,
 	})
@@ -186,11 +186,11 @@ func FetchVolumeUsageData(ctx context.Context, dockerClient *client.Client) ([]v
 
 // FilterContainersUsingVolume returns the IDs of containers in the provided slice that mount the named volume.
 // Use this when checking many volumes in a row — list containers once and reuse the slice.
-func FilterContainersUsingVolume(containers []container.Summary, volumeName string) []string {
+func FilterContainersUsingVolume(containers []mobyContainer.Summary, volumeName string) []string {
 	containerIDs := make([]string, 0)
 	for _, c := range containers {
-		if slices.ContainsFunc(c.Mounts, func(m container.MountPoint) bool {
-			return m.Type == mount.TypeVolume && m.Name == volumeName
+		if slices.ContainsFunc(c.Mounts, func(m mobyContainer.MountPoint) bool {
+			return m.Type == mobyMount.TypeVolume && m.Name == volumeName
 		}) {
 			containerIDs = append(containerIDs, c.ID)
 		}
@@ -201,8 +201,8 @@ func FilterContainersUsingVolume(containers []container.Summary, volumeName stri
 // GetContainersUsingVolume lists all containers and returns IDs that mount the named volume.
 // For batch checks (multiple volumes), prefer listing containers once via dockerClient.ContainerList
 // and calling FilterContainersUsingVolume per volume.
-func GetContainersUsingVolume(ctx context.Context, dockerClient *client.Client, volumeName string) ([]string, error) {
-	containerList, err := dockerClient.ContainerList(ctx, client.ContainerListOptions{All: true})
+func GetContainersUsingVolume(ctx context.Context, dockerClient *mobyClient.Client, volumeName string) ([]string, error) {
+	containerList, err := dockerClient.ContainerList(ctx, mobyClient.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list containers: %w", err)
 	}

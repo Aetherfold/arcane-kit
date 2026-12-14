@@ -3,7 +3,7 @@ package compat
 import (
 	"bufio"
 	"context"
-	jsonv1 "encoding/json"
+	jsonV1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -15,47 +15,47 @@ import (
 	"strconv"
 	"strings"
 
-	containertypes "github.com/moby/moby/api/types/container"
-	networktypes "github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 )
 
 type (
 	compatibilityClient struct {
-		client.APIClient
+		mobyClient.APIClient
 	}
 )
 
 // WrapDockerAPIClientForInspectCompatibility wraps a client so create, inspect,
 // and list calls apply the daemon compatibility shims transparently.
-func WrapDockerAPIClientForInspectCompatibility(apiClient client.APIClient) client.APIClient {
+func WrapDockerAPIClientForInspectCompatibility(apiClient mobyClient.APIClient) mobyClient.APIClient {
 	if _, ok := apiClient.(*compatibilityClient); ok {
 		return apiClient
 	}
 	return &compatibilityClient{APIClient: apiClient}
 }
 
-func (c *compatibilityClient) ContainerCreate(ctx context.Context, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
+func (c *compatibilityClient) ContainerCreate(ctx context.Context, options mobyClient.ContainerCreateOptions) (mobyClient.ContainerCreateResult, error) {
 	return ContainerCreateWithCompatibility(ctx, c.APIClient, CreateRequest{Options: options})
 }
 
-func (c *compatibilityClient) ContainerInspect(ctx context.Context, containerID string, options client.ContainerInspectOptions) (client.ContainerInspectResult, error) {
+func (c *compatibilityClient) ContainerInspect(ctx context.Context, containerID string, options mobyClient.ContainerInspectOptions) (mobyClient.ContainerInspectResult, error) {
 	return ContainerInspectWithCompatibility(ctx, c.APIClient, containerID, options)
 }
 
-func (c *compatibilityClient) NetworkInspect(ctx context.Context, networkID string, options client.NetworkInspectOptions) (client.NetworkInspectResult, error) {
+func (c *compatibilityClient) NetworkInspect(ctx context.Context, networkID string, options mobyClient.NetworkInspectOptions) (mobyClient.NetworkInspectResult, error) {
 	return NetworkInspectWithCompatibility(ctx, c.APIClient, networkID, options)
 }
 
-func (c *compatibilityClient) NetworkList(ctx context.Context, options client.NetworkListOptions) (client.NetworkListResult, error) {
+func (c *compatibilityClient) NetworkList(ctx context.Context, options mobyClient.NetworkListOptions) (mobyClient.NetworkListResult, error) {
 	return NetworkListWithCompatibility(ctx, c.APIClient, options)
 }
 
 // ContainerInspectWithCompatibility retries a failed typed decode against the
 // raw daemon JSON, stripping CIDR suffixes that newer Moby address types reject.
-func ContainerInspectWithCompatibility(ctx context.Context, apiClient client.APIClient, containerID string, options client.ContainerInspectOptions) (client.ContainerInspectResult, error) {
+func ContainerInspectWithCompatibility(ctx context.Context, apiClient mobyClient.APIClient, containerID string, options mobyClient.ContainerInspectOptions) (mobyClient.ContainerInspectResult, error) {
 	result, err := apiClient.ContainerInspect(ctx, containerID, options)
 	if err == nil {
 		return result, nil
@@ -64,15 +64,15 @@ func ContainerInspectWithCompatibility(ctx context.Context, apiClient client.API
 	if options.Size {
 		query.Set("size", "1")
 	}
-	if repaired, raw, ok := repair[containertypes.InspectResponse](ctx, apiClient, err, "/containers/"+strings.TrimSpace(containerID)+"/json", query, repairContainerInspect); ok {
-		return client.ContainerInspectResult{Container: repaired, Raw: raw}, nil
+	if repaired, raw, ok := repair[mobyContainer.InspectResponse](ctx, apiClient, err, "/containers/"+strings.TrimSpace(containerID)+"/json", query, repairContainerInspect); ok {
+		return mobyClient.ContainerInspectResult{Container: repaired, Raw: raw}, nil
 	}
 	return result, err
 }
 
 // NetworkInspectWithCompatibility retries a failed typed decode against the raw
 // daemon JSON, stripping CIDR suffixes that newer Moby address types reject.
-func NetworkInspectWithCompatibility(ctx context.Context, apiClient client.APIClient, networkID string, options client.NetworkInspectOptions) (client.NetworkInspectResult, error) {
+func NetworkInspectWithCompatibility(ctx context.Context, apiClient mobyClient.APIClient, networkID string, options mobyClient.NetworkInspectOptions) (mobyClient.NetworkInspectResult, error) {
 	result, err := apiClient.NetworkInspect(ctx, networkID, options)
 	if err == nil {
 		return result, nil
@@ -84,15 +84,15 @@ func NetworkInspectWithCompatibility(ctx context.Context, apiClient client.APICl
 	if scope := strings.TrimSpace(options.Scope); scope != "" {
 		query.Set("scope", scope)
 	}
-	if repaired, raw, ok := repair[networktypes.Inspect](ctx, apiClient, err, "/networks/"+strings.TrimSpace(networkID), query, repairNetwork); ok {
-		return client.NetworkInspectResult{Network: repaired, Raw: raw}, nil
+	if repaired, raw, ok := repair[mobyNetwork.Inspect](ctx, apiClient, err, "/networks/"+strings.TrimSpace(networkID), query, repairNetwork); ok {
+		return mobyClient.NetworkInspectResult{Network: repaired, Raw: raw}, nil
 	}
 	return result, err
 }
 
 // NetworkListWithCompatibility retries a failed typed decode against the raw
 // daemon JSON, stripping CIDR suffixes that newer Moby address types reject.
-func NetworkListWithCompatibility(ctx context.Context, apiClient client.APIClient, options client.NetworkListOptions) (client.NetworkListResult, error) {
+func NetworkListWithCompatibility(ctx context.Context, apiClient mobyClient.APIClient, options mobyClient.NetworkListOptions) (mobyClient.NetworkListResult, error) {
 	result, err := apiClient.NetworkList(ctx, options)
 	if err == nil {
 		return result, nil
@@ -114,8 +114,8 @@ func NetworkListWithCompatibility(ctx context.Context, apiClient client.APIClien
 		}
 		return changed
 	}
-	if repaired, _, ok := repair[[]networktypes.Summary](ctx, apiClient, err, "/networks", query, repairAll); ok {
-		return client.NetworkListResult{Items: repaired}, nil
+	if repaired, _, ok := repair[[]mobyNetwork.Summary](ctx, apiClient, err, "/networks", query, repairAll); ok {
+		return mobyClient.NetworkListResult{Items: repaired}, nil
 	}
 	return result, err
 }
@@ -123,7 +123,7 @@ func NetworkListWithCompatibility(ctx context.Context, apiClient client.APIClien
 // repair handles a ParseAddr/ParsePrefix decode failure by fetching the
 // raw daemon JSON, applying repair to its generic form P, and decoding the
 // result as T. It reports false whenever the original error should stand.
-func repair[T, P any](ctx context.Context, apiClient client.APIClient, decodeErr error, resource string, query url.Values, repair func(P) bool) (T, []byte, bool) {
+func repair[T, P any](ctx context.Context, apiClient mobyClient.APIClient, decodeErr error, resource string, query url.Values, repair func(P) bool) (T, []byte, bool) {
 	var repaired T
 	if decodeErr == nil || !strings.Contains(decodeErr.Error(), "ParseAddr(") && !strings.Contains(decodeErr.Error(), "ParsePrefix(") {
 		return repaired, nil, false
@@ -135,24 +135,24 @@ func repair[T, P any](ctx context.Context, apiClient client.APIClient, decodeErr
 	}
 	// moby types rely on v1 semantics, e.g. time.Duration as nanoseconds.
 	var payload P
-	if json.Unmarshal(raw, &payload, jsonv1.DefaultOptionsV1()) != nil || !repair(payload) {
+	if json.Unmarshal(raw, &payload, jsonV1.DefaultOptionsV1()) != nil || !repair(payload) {
 		return repaired, nil, false
 	}
-	normalized, err := json.Marshal(payload, jsonv1.DefaultOptionsV1())
-	if err != nil || json.Unmarshal(normalized, &repaired, jsonv1.DefaultOptionsV1()) != nil {
+	normalized, err := json.Marshal(payload, jsonV1.DefaultOptionsV1())
+	if err != nil || json.Unmarshal(normalized, &repaired, jsonV1.DefaultOptionsV1()) != nil {
 		return repaired, nil, false
 	}
 	return repaired, normalized, true
 }
 
-func rawGet(ctx context.Context, apiClient client.APIClient, requestPath string, query url.Values) ([]byte, error) {
+func rawGet(ctx context.Context, apiClient mobyClient.APIClient, requestPath string, query url.Values) ([]byte, error) {
 	dialer := apiClient.Dialer()
 	if dialer == nil {
 		return nil, errors.New("docker api client does not expose a dialer")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, (&url.URL{
 		Scheme:   "http",
-		Host:     client.DummyHost,
+		Host:     mobyClient.DummyHost,
 		Path:     requestPath,
 		RawQuery: query.Encode(),
 	}).String(), http.NoBody)

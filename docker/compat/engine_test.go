@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	containertypes "github.com/moby/moby/api/types/container"
-	systemtypes "github.com/moby/moby/api/types/system"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobySystem "github.com/moby/moby/api/types/system"
+	mobyClient "github.com/moby/moby/client"
 )
 
 func TestPrepareRecreateHostConfigForEngine_NilHostConfig(t *testing.T) {
@@ -40,7 +40,7 @@ func TestSanitizeRecreateHostConfig(t *testing.T) {
 				}
 				return
 			}
-			input := &containertypes.HostConfig{
+			input := &mobyContainer.HostConfig{
 				NetworkMode:      "bridge",
 				Annotations:      map[string]string{"test": "value"},
 				PublishAllPorts:  true,
@@ -71,33 +71,33 @@ func TestDetectEngineCompatibility(t *testing.T) {
 	tests := []struct {
 		want    EngineCompatibilityInfo
 		name    string
-		info    systemtypes.Info
-		version client.ServerVersionResult
+		info    mobySystem.Info
+		version mobyClient.ServerVersionResult
 	}{
 		{
 			name:    "prefers platform name for podman detection",
-			version: client.ServerVersionResult{Platform: client.PlatformInfo{Name: "Podman Engine"}},
-			info:    systemtypes.Info{CgroupVersion: "2"},
+			version: mobyClient.ServerVersionResult{Platform: mobyClient.PlatformInfo{Name: "Podman Engine"}},
+			info:    mobySystem.Info{CgroupVersion: "2"},
 			want:    EngineCompatibilityInfo{Name: "podman", CgroupVersion: "2"},
 		},
 		{
 			name:    "detects podman from component names",
-			version: client.ServerVersionResult{Components: []systemtypes.ComponentVersion{{Name: "Podman Engine"}}},
-			info:    systemtypes.Info{CgroupVersion: "2"},
+			version: mobyClient.ServerVersionResult{Components: []mobySystem.ComponentVersion{{Name: "Podman Engine"}}},
+			info:    mobySystem.Info{CgroupVersion: "2"},
 			want:    EngineCompatibilityInfo{Name: "podman", CgroupVersion: "2"},
 		},
 		{
 			name:    "detects from component details",
-			version: client.ServerVersionResult{Components: []systemtypes.ComponentVersion{{Name: "Engine", Details: map[string]string{"Vendor": "Docker Inc."}}}},
-			info:    systemtypes.Info{CgroupVersion: " 1 "},
+			version: mobyClient.ServerVersionResult{Components: []mobySystem.ComponentVersion{{Name: "Engine", Details: map[string]string{"Vendor": "Docker Inc."}}}},
+			info:    mobySystem.Info{CgroupVersion: " 1 "},
 			want:    EngineCompatibilityInfo{Name: "docker", CgroupVersion: "1"},
 		},
 		{
 			name: "falls back to docker markers",
-			info: systemtypes.Info{CgroupVersion: "2", ServerVersion: "Docker Engine - Community"},
+			info: mobySystem.Info{CgroupVersion: "2", ServerVersion: "Docker Engine - Community"},
 			want: EngineCompatibilityInfo{Name: "docker", CgroupVersion: "2"},
 		},
-		{name: "unknown engine", info: systemtypes.Info{CgroupVersion: "2"}, want: EngineCompatibilityInfo{CgroupVersion: "2"}},
+		{name: "unknown engine", info: mobySystem.Info{CgroupVersion: "2"}, want: EngineCompatibilityInfo{CgroupVersion: "2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,7 +114,7 @@ func TestKeepIDUsernsMode(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		want    containertypes.UsernsMode
+		want    mobyContainer.UsernsMode
 		uidMap  []string
 		gidMap  []string
 		wantErr bool

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	containertypes "github.com/moby/moby/api/types/container"
-	networktypes "github.com/moby/moby/api/types/network"
-	"github.com/moby/moby/client"
+	mobyContainer "github.com/moby/moby/api/types/container"
+	mobyNetwork "github.com/moby/moby/api/types/network"
+	mobyClient "github.com/moby/moby/client"
 )
 
 const (
@@ -25,11 +25,11 @@ const (
 	"NetworkSettings":{"Networks":{"bridge":{"IPv6Gateway":"fdd0:0:0:c::1/64"}}}}`
 )
 
-func newTestClient(t *testing.T, handler http.HandlerFunc) *client.Client {
+func newTestClient(t *testing.T, handler http.HandlerFunc) *mobyClient.Client {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	dockerClient, err := client.New(client.WithHost("tcp://"+strings.TrimPrefix(server.URL, "http://")), client.WithAPIVersion("1.41"))
+	dockerClient, err := mobyClient.New(mobyClient.WithHost("tcp://"+strings.TrimPrefix(server.URL, "http://")), mobyClient.WithAPIVersion("1.41"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func repairJSON[T any](t *testing.T, raw string, repair func(map[string]any) boo
 func TestRepairContainerInspect(t *testing.T) {
 	t.Parallel()
 
-	inspect := repairJSON[containertypes.InspectResponse](t, `{"Id":"abc123","Name":"/app","Config":{"Image":"test:latest"},"HostConfig":{"NetworkMode":"bridge"},
+	inspect := repairJSON[mobyContainer.InspectResponse](t, `{"Id":"abc123","Name":"/app","Config":{"Image":"test:latest"},"HostConfig":{"NetworkMode":"bridge"},
 		"NetworkSettings":{"Gateway":"172.18.0.1/16","IPAddress":"172.18.0.20/16","IPPrefixLen":0,
 		"Networks":{"bridge":{"IPAMConfig":{"IPv4Address":"172.18.0.50/16","IPv6Address":"fdd0:0:0:c::10/64","LinkLocalIPs":["169.254.10.10/16","fe80::10/64"]},
 		"Gateway":"172.18.0.1/16","IPAddress":"172.18.0.20/16","IPPrefixLen":0,
@@ -97,7 +97,7 @@ func TestRepairContainerInspect(t *testing.T) {
 func TestRepairNetwork(t *testing.T) {
 	t.Parallel()
 
-	inspect := repairJSON[networktypes.Inspect](t, `{"Name":"test-net","Id":"net123","Created":"2026-03-11T00:00:00Z","Scope":"local","Driver":"bridge","EnableIPv6":true,
+	inspect := repairJSON[mobyNetwork.Inspect](t, `{"Name":"test-net","Id":"net123","Created":"2026-03-11T00:00:00Z","Scope":"local","Driver":"bridge","EnableIPv6":true,
 		"IPAM":{"Driver":"default","Config":[{"Subnet":"fdd0:0:0:c::/64","Gateway":"fdd0:0:0:c::1/64","AuxiliaryAddresses":{"router":"fdd0:0:0:c::2/64"}},
 		{"Subnet":"192.168.0.0/24","IPRange":"192.168.0.3"}]},
 		"Containers":{"abc123":{"Name":"app","EndpointID":"ep1","IPv4Address":" 172.18.0.20/16 ","IPv6Address":" fdd0:0:0:c::10/64 "}}}`, repairNetwork)
@@ -172,7 +172,7 @@ func TestContainerInspectWithCompatibility(t *testing.T) {
 			"NetworkSettings":{"Networks":{"bridge":{"IPAMConfig":{"IPv6Address":"fdd0:0:0:c::10/64"},"IPv6Gateway":"fdd0:0:0:c::1/64","GlobalIPv6Address":"fdd0:0:0:c::10/64","GlobalIPv6PrefixLen":0}}}}`))
 	})
 
-	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", client.ContainerInspectOptions{})
+	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", mobyClient.ContainerInspectOptions{})
 	if err != nil || result.Container.ID != "abc123" {
 		t.Fatalf("result = %+v, err = %v", result.Container.ID, err)
 	}
@@ -190,7 +190,7 @@ func TestContainerInspectWithCompatibility_Healthcheck(t *testing.T) {
 			"HostConfig":{"NetworkMode":"bridge"},"NetworkSettings":{"Networks":{"bridge":{"IPv6Gateway":"fdd0:0:0:c::1/64"}}}}`))
 	})
 
-	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", client.ContainerInspectOptions{})
+	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", mobyClient.ContainerInspectOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,18 +209,18 @@ func TestContainerInspectWithCompatibility_TLSRemote(t *testing.T) {
 		_, _ = w.Write([]byte(containerInspectJSON))
 	}))
 	defer server.Close()
-	dockerClient, err := client.New(
-		client.WithHTTPClient(server.Client()),
-		client.WithHost("tcp://"+strings.TrimPrefix(server.URL, "https://")),
-		client.WithScheme("https"),
-		client.WithAPIVersion("1.41"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHTTPClient(server.Client()),
+		mobyClient.WithHost("tcp://"+strings.TrimPrefix(server.URL, "https://")),
+		mobyClient.WithScheme("https"),
+		mobyClient.WithAPIVersion("1.41"),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = dockerClient.Close() }()
 
-	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", client.ContainerInspectOptions{})
+	result, err := ContainerInspectWithCompatibility(t.Context(), dockerClient, "test-container", mobyClient.ContainerInspectOptions{})
 	if err != nil || result.Container.NetworkSettings.Networks["bridge"].IPv6Gateway != netip.MustParseAddr("fdd0:0:0:c::1") {
 		t.Errorf("result = %+v, err = %v", result.Container.NetworkSettings, err)
 	}
@@ -237,7 +237,7 @@ func TestNetworkInspectWithCompatibility(t *testing.T) {
 			"IPAM":{"Driver":"default","Config":[{"Subnet":"fdd0:0:0:c::/64","Gateway":"fdd0:0:0:c::1/64"}]},"Containers":{}}`))
 	})
 
-	result, err := NetworkInspectWithCompatibility(t.Context(), dockerClient, "test-net", client.NetworkInspectOptions{})
+	result, err := NetworkInspectWithCompatibility(t.Context(), dockerClient, "test-net", mobyClient.NetworkInspectOptions{})
 	if err != nil || len(result.Network.IPAM.Config) != 1 || result.Network.IPAM.Config[0].Gateway != netip.MustParseAddr("fdd0:0:0:c::1") {
 		t.Errorf("result = %+v, err = %v", result.Network.IPAM, err)
 	}
@@ -250,7 +250,7 @@ func TestNetworkInspectWithCompatibility_LeavesInvalidValuesFailing(t *testing.T
 		_, _ = w.Write([]byte(`{"Name":"test-net","Id":"net123","Created":"2026-03-11T00:00:00Z","Scope":"local","Driver":"bridge",
 			"IPAM":{"Driver":"default","Config":[{"Subnet":"fdd0:0:0:c::/64","Gateway":"definitely-not-an-ip"}]},"Containers":{}}`))
 	})
-	_, err := NetworkInspectWithCompatibility(t.Context(), dockerClient, "test-net", client.NetworkInspectOptions{})
+	_, err := NetworkInspectWithCompatibility(t.Context(), dockerClient, "test-net", mobyClient.NetworkInspectOptions{})
 	if err == nil || !strings.Contains(err.Error(), `ParseAddr("definitely-not-an-ip")`) {
 		t.Errorf("err = %v, want the original parse error", err)
 	}
@@ -268,7 +268,7 @@ func TestNetworkListWithCompatibility(t *testing.T) {
 		_, _ = w.Write([]byte(networkListJSON))
 	})
 
-	result, err := NetworkListWithCompatibility(t.Context(), dockerClient, client.NetworkListOptions{Filters: make(client.Filters).Add("name", "test-net")})
+	result, err := NetworkListWithCompatibility(t.Context(), dockerClient, mobyClient.NetworkListOptions{Filters: make(mobyClient.Filters).Add("name", "test-net")})
 	if err != nil || len(result.Items) != 1 || len(result.Items[0].IPAM.Config) != 2 {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
@@ -292,7 +292,7 @@ func TestNetworkListWithCompatibility_SuccessSkipsFallback(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"Name":"test-net","Id":"net123","Created":"2026-03-11T00:00:00Z","Scope":"local","Driver":"bridge",
 			"IPAM":{"Driver":"default","Config":[{"Subnet":"fdd0:0:0:c::/64","Gateway":"fdd0:0:0:c::1"}]}}]`))
 	})
-	result, err := NetworkListWithCompatibility(t.Context(), dockerClient, client.NetworkListOptions{})
+	result, err := NetworkListWithCompatibility(t.Context(), dockerClient, mobyClient.NetworkListOptions{})
 	if err != nil || len(result.Items) != 1 || result.Items[0].IPAM.Config[0].Gateway != netip.MustParseAddr("fdd0:0:0:c::1") || calls != 1 {
 		t.Errorf("result = %+v, err = %v, calls = %d", result, err, calls)
 	}
@@ -307,7 +307,7 @@ func TestNetworkListWithCompatibility_LeavesInvalidValuesFailing(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"Name":"test-net","Id":"net123","Created":"2026-03-11T00:00:00Z","Scope":"local","Driver":"bridge",
 			"IPAM":{"Driver":"default","Config":[{"Subnet":"fdd0:0:0:c::/64","Gateway":"definitely-not-an-ip"}]}}]`))
 	})
-	_, err := NetworkListWithCompatibility(t.Context(), dockerClient, client.NetworkListOptions{})
+	_, err := NetworkListWithCompatibility(t.Context(), dockerClient, mobyClient.NetworkListOptions{})
 	if err == nil || !strings.Contains(err.Error(), `ParseAddr("definitely-not-an-ip")`) || calls != 2 {
 		t.Errorf("err = %v, calls = %d; want the original parse error after one retry", err, calls)
 	}
@@ -331,11 +331,11 @@ func TestWrapDockerAPIClientForInspectCompatibility(t *testing.T) {
 	if WrapDockerAPIClientForInspectCompatibility(wrapped) != wrapped {
 		t.Error("wrapping twice must return the same wrapper")
 	}
-	inspect, err := wrapped.ContainerInspect(t.Context(), "test-container", client.ContainerInspectOptions{})
+	inspect, err := wrapped.ContainerInspect(t.Context(), "test-container", mobyClient.ContainerInspectOptions{})
 	if err != nil || inspect.Container.NetworkSettings.Networks["bridge"].IPv6Gateway != netip.MustParseAddr("fdd0:0:0:c::1") {
 		t.Errorf("inspect = %+v, err = %v", inspect.Container.NetworkSettings, err)
 	}
-	list, err := wrapped.NetworkList(t.Context(), client.NetworkListOptions{})
+	list, err := wrapped.NetworkList(t.Context(), mobyClient.NetworkListOptions{})
 	if err != nil || len(list.Items) != 1 || list.Items[0].IPAM.Config[0].Gateway != netip.MustParseAddr("fdd0:0:0:c::1") {
 		t.Errorf("list = %+v, err = %v", list, err)
 	}
@@ -348,11 +348,11 @@ func TestWrapDockerAPIClientForInspectCompatibility_ContainerCreateLegacyNetwork
 	t.Parallel()
 
 	type connectRequest struct {
-		EndpointConfig *networktypes.EndpointSettings `json:"EndpointConfig"`
-		Container      string                         `json:"Container"`
+		EndpointConfig *mobyNetwork.EndpointSettings `json:"EndpointConfig"`
+		Container      string                        `json:"Container"`
 	}
 	var createPayload struct {
-		NetworkingConfig networktypes.NetworkingConfig `json:"NetworkingConfig"`
+		NetworkingConfig mobyNetwork.NetworkingConfig `json:"NetworkingConfig"`
 	}
 	connectPayloads := map[string]connectRequest{}
 
@@ -377,10 +377,10 @@ func TestWrapDockerAPIClientForInspectCompatibility_ContainerCreateLegacyNetwork
 		}
 	})
 
-	result, err := WrapDockerAPIClientForInspectCompatibility(dockerClient).ContainerCreate(t.Context(), client.ContainerCreateOptions{
-		Config:     &containertypes.Config{Image: "nginx:alpine"},
-		HostConfig: &containertypes.HostConfig{NetworkMode: "synobridge"},
-		NetworkingConfig: &networktypes.NetworkingConfig{EndpointsConfig: map[string]*networktypes.EndpointSettings{
+	result, err := WrapDockerAPIClientForInspectCompatibility(dockerClient).ContainerCreate(t.Context(), mobyClient.ContainerCreateOptions{
+		Config:     &mobyContainer.Config{Image: "nginx:alpine"},
+		HostConfig: &mobyContainer.HostConfig{NetworkMode: "synobridge"},
+		NetworkingConfig: &mobyNetwork.NetworkingConfig{EndpointsConfig: map[string]*mobyNetwork.EndpointSettings{
 			"synobridge":                  {Aliases: []string{"app"}},
 			"nginx-proxy-manager_zbridge": {Aliases: []string{"proxy"}},
 		}},

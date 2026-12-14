@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/api/types/volume"
-	"github.com/moby/moby/client"
 	"github.com/go-openapi/testify/v2/require"
+	mobyVolume "github.com/moby/moby/api/types/volume"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app/cache"
 )
@@ -91,7 +91,7 @@ func TestVolumeUsageCacheBehavior(t *testing.T) {
 		key := volumeUsageCacheKey(dockerClient)
 		cached, found := usageCache.cache.Peek(key)
 		require.True(t, found)
-		usageCache.cache.Set(cache.Entry[string, []volume.Volume]{
+		usageCache.cache.Set(cache.Entry[string, []mobyVolume.Volume]{
 			Key:   key,
 			Value: cached,
 			TTL:   time.Nanosecond,
@@ -177,15 +177,15 @@ func TestVolumeUsageCacheBehavior(t *testing.T) {
 	})
 }
 
-func newVolumeUsageTestClient(t *testing.T, handler http.HandlerFunc) *client.Client {
+func newVolumeUsageTestClient(t *testing.T, handler http.HandlerFunc) *mobyClient.Client {
 	t.Helper()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	dockerClient, err := client.New(
-		client.WithHost(server.URL),
-		client.WithAPIVersion("1.55"),
+	dockerClient, err := mobyClient.New(
+		mobyClient.WithHost(server.URL),
+		mobyClient.WithAPIVersion("1.55"),
 	)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, dockerClient.Close()) })

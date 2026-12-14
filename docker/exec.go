@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/moby/moby/api/pkg/stdcopy"
-	"github.com/moby/moby/client"
+	mobyStdCopy "github.com/moby/moby/api/pkg/stdcopy"
+	mobyClient "github.com/moby/moby/client"
 
 	"kit.getarcane.app"
 )
@@ -26,7 +26,7 @@ type (
 		// ContainerID is the container the exec runs in.
 		ContainerID string
 		// Options configures the exec, e.g. its command and environment.
-		Options client.ExecCreateOptions
+		Options mobyClient.ExecCreateOptions
 	}
 )
 
@@ -74,7 +74,7 @@ func IsExpectedStreamEndError(err error) bool {
 func StartStdCopy(stream io.Reader, stdout, stderr io.Writer) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		_, err := stdcopy.StdCopy(kit.Ternary(stdout == nil, io.Discard, stdout), kit.Ternary(stderr == nil, io.Discard, stderr), stream)
+		_, err := mobyStdCopy.StdCopy(kit.Ternary(stdout == nil, io.Discard, stdout), kit.Ternary(stderr == nil, io.Discard, stderr), stream)
 		done <- err
 	}()
 	return done
@@ -90,13 +90,13 @@ func WaitStdCopy(done <-chan error) error {
 // ExecInContainer runs req in its container, demultiplexing output into
 // req.Stdout and req.Stderr, and returns the exec's exit code. A non-zero exit
 // code is not an error — callers decide how to report it.
-func ExecInContainer(ctx context.Context, dockerClient *client.Client, req ExecRequest) (int, error) {
+func ExecInContainer(ctx context.Context, dockerClient *mobyClient.Client, req ExecRequest) (int, error) {
 	execResp, err := dockerClient.ExecCreate(ctx, req.ContainerID, req.Options)
 	if err != nil {
 		return 0, fmt.Errorf("failed to create exec: %w", err)
 	}
 
-	attachResp, err := dockerClient.ExecAttach(ctx, execResp.ID, client.ExecAttachOptions{})
+	attachResp, err := dockerClient.ExecAttach(ctx, execResp.ID, mobyClient.ExecAttachOptions{})
 	if err != nil {
 		return 0, fmt.Errorf("failed to attach to exec: %w", err)
 	}
@@ -112,7 +112,7 @@ func ExecInContainer(ctx context.Context, dockerClient *client.Client, req ExecR
 		return 0, fmt.Errorf("failed to read exec output: %w", copyErr)
 	}
 
-	inspect, err := dockerClient.ExecInspect(ctx, execResp.ID, client.ExecInspectOptions{})
+	inspect, err := dockerClient.ExecInspect(ctx, execResp.ID, mobyClient.ExecInspectOptions{})
 	if err != nil {
 		return 0, fmt.Errorf("failed to inspect exec: %w", err)
 	}
