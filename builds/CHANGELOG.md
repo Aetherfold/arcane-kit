@@ -1,3 +1,9 @@
+## builds/v0.7.1
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/builds/v0.7.0...builds/v0.7.1
+
 ## builds/v0.7.0
 
 ### New features
