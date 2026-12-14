@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	atomicwriter "kit.getarcane.app/fs/atomic"
+	kitAtomic "kit.getarcane.app/fs/atomic"
 )
 
 type (
@@ -183,7 +183,7 @@ func SaveKeyFile(path string, key []byte) error {
 	if err != nil {
 		return err
 	}
-	return atomicwriter.WriteFile(path, []byte(hex.EncodeToString(normalized)+"\n"), 0o600)
+	return kitAtomic.WriteFile(path, []byte(hex.EncodeToString(normalized)+"\n"), 0o600)
 }
 
 // Encrypt encrypts a plaintext string. The empty string is returned unchanged

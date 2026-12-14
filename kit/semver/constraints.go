@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	xsemver "golang.org/x/mod/semver"
+	"golang.org/x/mod/semver"
 )
 
 type (
@@ -307,7 +307,7 @@ func parsePartialVersion(raw string) (partialVersion, error) {
 	}
 
 	if coreAndPre, meta, hasMeta := strings.Cut(s, "+"); hasMeta {
-		if !xsemver.IsValid("v0.0.0+" + meta) {
+		if !semver.IsValid("v0.0.0+" + meta) {
 			return partialVersion{}, errors.New("invalid build metadata")
 		}
 		s = coreAndPre
@@ -315,7 +315,7 @@ func parsePartialVersion(raw string) (partialVersion, error) {
 
 	var prerelease string
 	if core, pre, hasPre := strings.Cut(s, "-"); hasPre {
-		if !xsemver.IsValid("v0.0.0-" + pre) {
+		if !semver.IsValid("v0.0.0-" + pre) {
 			return partialVersion{}, errors.New("invalid prerelease")
 		}
 		prerelease = pre
@@ -329,7 +329,7 @@ func parsePartialVersion(raw string) (partialVersion, error) {
 
 	isWild := func(p string) bool { return p == "*" || p == "x" || p == "X" }
 	parsePart := func(p string) (uint64, error) {
-		if !xsemver.IsValid("v" + p) {
+		if !semver.IsValid("v" + p) {
 			return 0, ErrInvalidVersion
 		}
 		return strconv.ParseUint(p, 10, 64)

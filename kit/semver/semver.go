@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	xsemver "golang.org/x/mod/semver"
+	"golang.org/x/mod/semver"
 )
 
 type (
@@ -47,11 +47,11 @@ var (
 func Parse[S ~string](raw S) (Version, error) {
 	rawStr := string(raw)
 	norm := normalize(rawStr)
-	if !xsemver.IsValid(norm) {
+	if !semver.IsValid(norm) {
 		return Version{}, fmt.Errorf("%w: %q", ErrInvalidVersion, rawStr)
 	}
 
-	canon := xsemver.Canonical(norm)
+	canon := semver.Canonical(norm)
 	core, _, _ := strings.Cut(strings.TrimPrefix(canon, "v"), "-")
 	majorStr, rest, _ := strings.Cut(core, ".")
 	minorStr, patchStr, _ := strings.Cut(rest, ".")
@@ -70,8 +70,8 @@ func Parse[S ~string](raw S) (Version, error) {
 	}
 
 	return Version{
-		prerelease: strings.TrimPrefix(xsemver.Prerelease(norm), "-"),
-		metadata:   strings.TrimPrefix(xsemver.Build(norm), "+"),
+		prerelease: strings.TrimPrefix(semver.Prerelease(norm), "-"),
+		metadata:   strings.TrimPrefix(semver.Build(norm), "+"),
 		original:   rawStr,
 		canonical:  canon,
 		major:      major,
@@ -190,7 +190,7 @@ func (v Version) MajorMinor() string {
 // rules, ignoring build metadata. It returns -1 if v < other, 0 if v == other,
 // and +1 if v > other.
 func (v Version) Compare(other Version) int {
-	return xsemver.Compare(v.Canonical(), other.Canonical())
+	return semver.Compare(v.Canonical(), other.Canonical())
 }
 
 // Equal reports whether v and other have equal SemVer precedence.
@@ -236,7 +236,7 @@ func (v *Version) UnmarshalText(text []byte) error {
 // IsValid reports whether v is a valid semantic version (with an optional
 // leading "v" and optional minor/patch components).
 func IsValid[T Input](v T) bool {
-	return xsemver.IsValid(normalize(v))
+	return semver.IsValid(normalize(v))
 }
 
 // IsValidStrict reports whether v is a valid complete MAJOR.MINOR.PATCH
@@ -249,42 +249,42 @@ func IsValidStrict[S ~string](v S) bool {
 // IsStable reports whether v is a valid semantic version with no prerelease.
 func IsStable[T Input](v T) bool {
 	norm := normalize(v)
-	return xsemver.IsValid(norm) && xsemver.Prerelease(norm) == ""
+	return semver.IsValid(norm) && semver.Prerelease(norm) == ""
 }
 
 // Compare compares two versions (strings or parsed Version values) according to
 // semantic version precedence. Invalid version strings compare less than valid
 // ones, and two invalid strings compare equal.
 func Compare[T Input](a, b T) int {
-	return xsemver.Compare(normalize(a), normalize(b))
+	return semver.Compare(normalize(a), normalize(b))
 }
 
 // Major returns the "vMAJOR" prefix of v, or "" if v is not valid.
 func Major[T Input](v T) string {
-	return xsemver.Major(normalize(v))
+	return semver.Major(normalize(v))
 }
 
 // MajorMinor returns the "vMAJOR.MINOR" prefix of v, or "" if v is not valid.
 func MajorMinor[T Input](v T) string {
-	return xsemver.MajorMinor(normalize(v))
+	return semver.MajorMinor(normalize(v))
 }
 
 // Prerelease returns the prerelease suffix of v including its leading "-", or
 // "" if v is invalid or has no prerelease.
 func Prerelease[T Input](v T) string {
-	return xsemver.Prerelease(normalize(v))
+	return semver.Prerelease(normalize(v))
 }
 
 // Build returns the build metadata suffix of v including its leading "+", or ""
 // if v is invalid or has no build metadata.
 func Build[T Input](v T) string {
-	return xsemver.Build(normalize(v))
+	return semver.Build(normalize(v))
 }
 
 // Canonical returns the canonical "vMAJOR.MINOR.PATCH[-prerelease]" form of v
 // without build metadata, or "" if v is not valid.
 func Canonical[T Input](v T) string {
-	return xsemver.Canonical(normalize(v))
+	return semver.Canonical(normalize(v))
 }
 
 // Max returns whichever of a and b has higher semantic version precedence.
