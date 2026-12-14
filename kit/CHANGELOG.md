@@ -1,3 +1,13 @@
+## kit/v0.8.3
+
+### Other
+
+* standardize import aliases([b4d8416](https://github.com/getarcaneapp/kit/commit/b4d8416d1dc3d7bcbe32762f3bc720726453f52e) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/kit/v0.8.2...kit/v0.8.3
+
 ## kit/v0.8.2
 
 ### Bug fixes
