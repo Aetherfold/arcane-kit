@@ -18,7 +18,7 @@ mod fix 'just/fix.just'
 [group('test')]
 mod test 'just/test.just'
 
-# Benchmarks: acfs
+# Benchmarks: acfs, pkgver
 [group('test')]
 mod bench 'just/bench.just'
 

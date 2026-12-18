@@ -21,6 +21,7 @@ Shared Go packages and nested modules for Arcane.
 | `builds`         | `kit.getarcane.app/builds`         |
 | `docker`         | `kit.getarcane.app/docker`         |
 | `docker/convert` | `kit.getarcane.app/docker/convert` |
+| `pkgver`         | `kit.getarcane.app/pkgver`         |
 | `sys/cgroup`     | `kit.getarcane.app/sys/cgroup`     |
 | `tripwire`       | `kit.getarcane.app/tripwire`       |
 | `updater`        | `kit.getarcane.app/updater`        |

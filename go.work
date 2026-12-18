@@ -6,6 +6,7 @@ use (
 	./docker
 	./docker/convert
 	./kit
+	./pkgver
 	./sys/cgroup
 	./tripwire
 	./updater
