@@ -216,3 +216,13 @@ func TestEmptyEntrypointClearsImageDefault(t *testing.T) {
 		t.Fatal("absent entrypoint must inherit")
 	}
 }
+
+func TestQuotedMountSource(t *testing.T) {
+	result, err := convert.Convert(`docker run --mount 'type=bind,"src=/data/a,b",dst=/x' alpine`, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Project.Services["alpine"].Volumes; len(got) != 1 || got[0].Source != "/data/a,b" || got[0].Target != "/x" {
+		t.Fatalf("volumes = %+v", got)
+	}
+}

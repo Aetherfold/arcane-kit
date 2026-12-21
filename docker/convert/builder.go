@@ -257,7 +257,11 @@ func mountVolume(value string) (map[string]any, []Warning, error) {
 		}
 		return parsed, nil
 	}
-	for part := range strings.SplitSeq(value, ",") {
+	fields, err := csv.NewReader(strings.NewReader(value)).Read()
+	if err != nil {
+		return nil, nil, NewConversionError("invalid mount %q: %v", value, err)
+	}
+	for _, part := range fields {
 		key, val, hasValue := strings.Cut(strings.TrimSpace(part), "=")
 		switch key {
 		case "":
