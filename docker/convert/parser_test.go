@@ -50,6 +50,7 @@ func TestParseSplitsStatements(t *testing.T) {
 		{name: "short cluster with port", input: "docker run -itp 8080:80 nginx", want: [][]string{{"interactive=true", "tty=true", "ports=8080:80", "nginx"}}},
 		{name: "attached port", input: "docker run -dp8080:80 nginx", want: [][]string{{"detach=true", "ports=8080:80", "nginx"}}},
 		{name: "service options", input: "docker service create --replicas 3 --constraint node.role==worker nginx", want: [][]string{{"ignored=--replicas=3", "ignored=--constraint=node.role==worker", "nginx"}}},
+		{name: "short equals separator", input: "docker run -p=8080:80 -e=KEY=a=b nginx", want: [][]string{{"ports=8080:80", "environment=KEY=a=b", "nginx"}}},
 		{name: "short hostname", input: "docker run -h web alpine", want: [][]string{{"hostname=web", "alpine"}}},
 		{name: "unknown long flag keeps the image", input: "docker run --publish-all --made-up nginx", want: [][]string{{"ignored=--publish-all", "ignored=--made-up", "nginx"}}},
 		{name: "unsupported value flags skip their value", input: "docker run --memory-swap 1g -c 512 nginx", want: [][]string{{"ignored=--memory-swap=1g", "ignored=-c 512", "nginx"}}},

@@ -298,7 +298,7 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 
 	if len(token) > 2 {
 		if mapped, ok := valueFlags[token[:2]]; ok {
-			return mapped, token[2:], 0, nil
+			return mapped, strings.TrimPrefix(token[2:], "="), 0, nil
 		}
 	}
 	if mapped, ok := valueFlags[token]; ok {
