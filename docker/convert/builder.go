@@ -150,9 +150,9 @@ func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Se
 			}
 			ensureNestedMap(service, "logging", "options")[key] = value
 		case "interactive":
-			service["stdin_open"] = true
+			service["stdin_open"] = flag.Value != "false"
 		case "tty", "privileged", "init", "read_only", "oom_kill_disable":
-			service[flag.Name] = true
+			service[flag.Name] = flag.Value != "false"
 		case "gpus":
 			if flag.Value == "all" {
 				service["gpus"] = "all"
@@ -163,6 +163,10 @@ func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Se
 				return nil, nil, err
 			}
 			appendSlice(service, "gpus", any(request))
+		case "rm":
+			if flag.Value != "false" {
+				warnings = append(warnings, Warning{Message: "ignored Docker flag without a compose mapping: rm"})
+			}
 		case "detach", "name":
 		case "ignored":
 			warnings = append(warnings, Warning{Message: "ignored unsupported Docker flag " + flag.Value})

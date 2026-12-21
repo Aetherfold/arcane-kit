@@ -253,7 +253,7 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 			if err != nil {
 				return "", "", 0, NewParseError("invalid boolean %q for %s flag", value, name)
 			}
-			return kit.Ternary(enabled, mapped, ""), "true", 0, nil
+			return mapped, strconv.FormatBool(enabled), 0, nil
 		}
 		if mapped, ok := valueFlags[name]; ok {
 			if hasValue {

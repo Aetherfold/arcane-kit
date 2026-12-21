@@ -193,3 +193,14 @@ func readGolden(t *testing.T, name string) string {
 
 	return string(b)
 }
+
+func TestLastBooleanFlagWins(t *testing.T) {
+	result, err := convert.Convert("docker run --privileged --privileged=false -it --interactive=0 --tty=false --init=false --init alpine", convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := result.Project.Services["alpine"]
+	if svc.Privileged || svc.StdinOpen || svc.Tty || !kit.FromPtr(svc.Init) {
+		t.Fatalf("wrong flags:\n%s", result.YAML)
+	}
+}
