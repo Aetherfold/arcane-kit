@@ -1,3 +1,24 @@
+## docker/convert/v0.5.1
+
+### Bug fixes
+
+* honor explicit false and repeated boolean flags([cddd13c](https://github.com/getarcaneapp/kit/commit/cddd13c6cd27d42ca06fc7917c1ed0ce96c195e1) by @kmendell)
+* consume clustered short options and service flag values before the image([3329f81](https://github.com/getarcaneapp/kit/commit/3329f811c6111d730ecc4aa134e9a6d738fa5321) by @kmendell)
+* escape literal command arguments for Compose interpolation([1e9df53](https://github.com/getarcaneapp/kit/commit/1e9df534340fb5f68ed2c08f09b558cd5f81a629) by @kmendell)
+* preserve explicit entrypoint resets([2b455ba](https://github.com/getarcaneapp/kit/commit/2b455ba136f9f308a84d089614f9de9e61f8cee9) by @kmendell)
+* strip the optional equals separator from short option values([20e88c2](https://github.com/getarcaneapp/kit/commit/20e88c278a70c7aa9cf4dc2cd0c94cad8fdc9c26) by @kmendell)
+* parse quoted CSV fields in mount specifications([3beaea7](https://github.com/getarcaneapp/kit/commit/3beaea7b917310b9cc33a667f8100764690f358f) by @kmendell)
+* render negative stop timeouts as signed durations([951d3d0](https://github.com/getarcaneapp/kit/commit/951d3d0fcf5ff4933f7c4d2e13d019547e5ec2f9) by @kmendell)
+
+### Performance improvements
+
+* index occupied service names and reuse suffix counters([2ea51a8](https://github.com/getarcaneapp/kit/commit/2ea51a82cad6d154b591f82409f60ac3a3b0427c) by @kmendell)
+* tokenize multiline commands once per logical line([c1a5ec7](https://github.com/getarcaneapp/kit/commit/c1a5ec710f1fbea32a6ff83ad289b4fc4ad76fea) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/convert/v0.5.0...docker/convert/v0.5.1
+
 ## docker/convert/v0.5.0
 
 ### New features
