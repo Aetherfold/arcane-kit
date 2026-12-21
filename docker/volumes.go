@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -48,11 +49,86 @@ func NewVolumeUsageCache(cfg VolumeUsageCacheConfig) *VolumeUsageCache {
 		cache: &cache.Cache[string, []mobyVolume.Volume]{
 			Capacity: kit.Ternary(cfg.Capacity > 0, cfg.Capacity, defaultVolumeUsageCacheCapacity),
 			TTL:      kit.Ternary(cfg.TTL > 0, cfg.TTL, volumeUsageCacheTTL),
-			Clone:    slices.Clone[[]mobyVolume.Volume],
+			Clone:    cloneVolumes,
 		},
 		logger:         cmp.Or(cfg.Logger, slog.Default()),
 		refreshTimeout: kit.Ternary(cfg.RefreshTimeout > 0, cfg.RefreshTimeout, volumeUsageRefreshFallbackTimeout),
 	}
+}
+
+// The cache and every reader must own separate copies of daemon metadata.
+func cloneVolumes(src []mobyVolume.Volume) []mobyVolume.Volume {
+	out := slices.Clone(src)
+	for i, v := range src {
+		out[i].Labels = maps.Clone(v.Labels)
+		out[i].Options = maps.Clone(v.Options)
+		if v.UsageData != nil {
+			out[i].UsageData = new(*v.UsageData)
+		}
+		if v.Status != nil {
+			out[i].Status = cloneStatus(v.Status).(map[string]any)
+		}
+		if v.ClusterVolume != nil {
+			out[i].ClusterVolume = cloneClusterVolume(*v.ClusterVolume)
+		}
+	}
+	return out
+}
+
+// Driver status is arbitrary JSON, including nested arrays and objects.
+func cloneStatus(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, item := range v {
+			out[k] = cloneStatus(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = cloneStatus(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
+func cloneClusterVolume(v mobyVolume.ClusterVolume) *mobyVolume.ClusterVolume {
+	cloneTopology := func(src []mobyVolume.Topology) []mobyVolume.Topology {
+		out := slices.Clone(src)
+		for i, t := range src {
+			out[i].Segments = maps.Clone(t.Segments)
+		}
+		return out
+	}
+	v.Spec.Secrets = slices.Clone(v.Spec.Secrets)
+	if r := v.Spec.CapacityRange; r != nil {
+		v.Spec.CapacityRange = new(*r)
+	}
+	if r := v.Spec.AccessibilityRequirements; r != nil {
+		v.Spec.AccessibilityRequirements = &mobyVolume.TopologyRequirement{Requisite: cloneTopology(r.Requisite), Preferred: cloneTopology(r.Preferred)}
+	}
+	if mode := v.Spec.AccessMode; mode != nil {
+		v.Spec.AccessMode = new(*mode)
+		if m := mode.MountVolume; m != nil {
+			v.Spec.AccessMode.MountVolume = &mobyVolume.TypeMount{FsType: m.FsType, MountFlags: slices.Clone(m.MountFlags)}
+		}
+	}
+	v.PublishStatus = slices.Clone(v.PublishStatus)
+	for i, p := range v.PublishStatus {
+		if p != nil {
+			v.PublishStatus[i] = new(*p)
+			v.PublishStatus[i].PublishContext = maps.Clone(p.PublishContext)
+		}
+	}
+	if info := v.Info; info != nil {
+		v.Info = new(*info)
+		v.Info.VolumeContext = maps.Clone(info.VolumeContext)
+		v.Info.AccessibleTopology = cloneTopology(info.AccessibleTopology)
+	}
+	return &v
 }
 
 // Get returns current volume usage data, sharing an in-flight refresh with

@@ -198,3 +198,25 @@ func writeVolumeUsageResponse(t *testing.T, w http.ResponseWriter, name string, 
 	_, err := fmt.Fprintf(w, `{"VolumeUsage":{"Items":[{"Name":%q,"UsageData":{"Size":%d,"RefCount":1}}]}}`, name, size)
 	require.NoError(t, err)
 }
+
+func TestVolumeUsageSnapshotsDoNotShareMetadata(t *testing.T) {
+	usage := NewVolumeUsageCache(VolumeUsageCacheConfig{})
+	client := newVolumeUsageTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"VolumeUsage":{"Items":[{"Name":"db","Labels":{"a":"orig"},"Options":{"b":"orig"},"UsageData":{"Size":10},"Status":{"items":[{"c":"orig"}]},"ClusterVolume":{"Info":{"VolumeContext":{"d":"orig"}}}}]}}`)
+	})
+	first, err := usage.Get(t.Context(), client)
+	require.NoError(t, err)
+	first[0].Labels["a"] = "changed"
+	first[0].Options["b"] = "changed"
+	first[0].UsageData.Size = 42
+	first[0].Status["items"].([]any)[0].(map[string]any)["c"] = "changed"
+	first[0].ClusterVolume.Info.VolumeContext["d"] = "changed"
+	second, err := usage.Get(t.Context(), client)
+	require.NoError(t, err)
+	require.Equal(t, "orig", second[0].Labels["a"])
+	require.Equal(t, "orig", second[0].Options["b"])
+	require.Equal(t, int64(10), second[0].UsageData.Size)
+	require.Equal(t, "orig", second[0].Status["items"].([]any)[0].(map[string]any)["c"])
+	require.Equal(t, "orig", second[0].ClusterVolume.Info.VolumeContext["d"])
+}
