@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"sync"
 
 	mobyStdCopy "github.com/moby/moby/api/pkg/stdcopy"
@@ -56,15 +55,13 @@ func StreamMultiplexedLogs(ctx context.Context, logs io.ReadCloser, logsChan cha
 		})
 	}
 
+	var copyErr error
 	copyDone := make(chan struct{})
 	go func() {
 		defer close(copyDone)
 		defer func() { _ = stdoutWriter.Close() }()
 		defer func() { _ = stderrWriter.Close() }()
-		_, err := mobyStdCopy.StdCopy(stdoutWriter, stderrWriter, logs)
-		if err != nil && !errors.Is(err, io.EOF) && ctx.Err() == nil {
-			slog.ErrorContext(ctx, "error demultiplexing logs", "error", err)
-		}
+		_, copyErr = mobyStdCopy.StdCopy(stdoutWriter, stderrWriter, logs)
 	}()
 
 	go func() {
@@ -97,7 +94,8 @@ func StreamMultiplexedLogs(ctx context.Context, logs io.ReadCloser, logsChan cha
 			}
 		}
 	}
-	return nil
+	<-copyDone
+	return cmp.Or(ctx.Err(), copyErr)
 }
 
 // ReadLogLines sends each non-empty line from reader to logsChan, prepending

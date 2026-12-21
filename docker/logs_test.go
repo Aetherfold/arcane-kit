@@ -237,3 +237,13 @@ func TestTTYCancelUnblocksIdleReader(t *testing.T) {
 		t.Fatal("TTY read still blocked after cancellation")
 	}
 }
+
+func TestDaemonErrorAfterLogOutput(t *testing.T) {
+	var stream bytes.Buffer
+	writeDockerLogFrame(t, &stream, 1, "before\n")
+	writeDockerLogFrame(t, &stream, 3, "oops")
+	lines := make(chan string, 1)
+	err := StreamMultiplexedLogs(t.Context(), io.NopCloser(&stream), lines)
+	require.ErrorContains(t, err, "oops")
+	require.Equal(t, []string{"before"}, drainLogLines(lines))
+}
