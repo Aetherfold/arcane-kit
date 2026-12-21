@@ -178,7 +178,12 @@ func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Se
 	warnings = append(warnings, applyServiceEndpoint(service, endpoint)...)
 
 	if len(cmd.Command) > 0 {
-		service["command"] = slices.Clone(cmd.Command)
+		// Compose interpolates dollar references even in list-form commands.
+		args := make([]string, len(cmd.Command))
+		for i, arg := range cmd.Command {
+			args[i] = strings.ReplaceAll(arg, "$", "$$")
+		}
+		service["command"] = args
 	}
 
 	return service, warnings, nil

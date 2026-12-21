@@ -193,3 +193,13 @@ func TestConvertGpusBecomeDeviceRequests(t *testing.T) {
 		t.Fatalf("count with device error = %v, want ErrConversion", err)
 	}
 }
+
+func TestLiteralCommandDollars(t *testing.T) {
+	result, err := convert.Convert("docker run alpine echo '$AUDIT_MISSING' '${HOME}' '$$'", convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Project.Services["alpine"].Command; !slices.Equal(got, []string{"echo", "$AUDIT_MISSING", "${HOME}", "$$"}) {
+		t.Fatalf("command = %q", got)
+	}
+}
