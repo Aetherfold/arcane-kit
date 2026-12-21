@@ -324,4 +324,5 @@ func TestNestedMounts(t *testing.T) {
 	}, NestedMounts(mounts, "/app/data/projects/", "/projects"))
 	require.Empty(t, NestedMounts(mounts, "/app/data/projects/deep", "/x"))
 	require.Empty(t, NestedMounts(mounts, "", "/x"))
+	require.Equal(t, []mobyMount.Mount{{Type: mobyMount.TypeVolume, Source: "arcane-data", Target: "/copy/app/data"}}, NestedMounts(mounts[1:2], "/", "/copy"))
 }

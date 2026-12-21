@@ -125,10 +125,10 @@ func buildMirrorMount(mp mobyContainer.MountPoint, target, subpath string) *moby
 // container sees the same tree the current container does. Parents precede
 // their children; unsupported mount types are skipped.
 func NestedMounts(mounts []mobyContainer.MountPoint, containerPath, target string) []mobyMount.Mount {
-	containerPath = strings.TrimRight(containerPath, "/")
 	if containerPath == "" {
 		return nil
 	}
+	containerPath = path.Clean(containerPath)
 	var nested []mobyMount.Mount
 	for _, m := range mounts {
 		if m.Destination == containerPath || !pathHasPrefix(m.Destination, containerPath) {
