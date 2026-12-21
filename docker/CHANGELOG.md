@@ -1,3 +1,17 @@
+## docker/v0.4.2
+
+### Bug fixes
+
+* bump dependencies([286d771](https://github.com/getarcaneapp/kit/commit/286d77196590f9b19bbe1f5af10bfcc275e3b290) by @kmendell)
+* interrupt idle TTY log reads on cancellation([dc033f2](https://github.com/getarcaneapp/kit/commit/dc033f2fe933c12026dcee8497d6b08c1a3cc145) by @kmendell)
+* return daemon stream errors after draining log output([fca0cdd](https://github.com/getarcaneapp/kit/commit/fca0cdd613fe5c9abe8b03fe929b2870c378d301) by @kmendell)
+* isolate nested volume metadata across cache readers([bb1a4f9](https://github.com/getarcaneapp/kit/commit/bb1a4f95b6937c6284e240ead7c9f2e1e701a7b5) by @kmendell)
+* retain root when finding nested mounts([2d6883b](https://github.com/getarcaneapp/kit/commit/2d6883b71c4f39ec977715b099c5c3c296bcc098) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/docker/v0.4.1...docker/v0.4.2
+
 ## docker/v0.4.1
 
 ### Other
