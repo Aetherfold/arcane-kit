@@ -77,6 +77,14 @@ var (
 	// unsupportedValueFlags are docker run flags with no compose mapping that
 	// still take a value, so the value is skipped along with the flag.
 	unsupportedValueFlags = []string{
+		// docker service create options must consume their values before the image.
+		"--config", "--constraint", "--container-label", "--credential-spec", "--endpoint-mode", "--generic-resource",
+		"--group", "--host", "--limit-cpu", "--limit-memory", "--limit-pids", "--max-concurrent", "--mode",
+		"--placement-pref", "--replicas", "--replicas-max-per-node", "--reserve-cpu", "--reserve-memory",
+		"--restart-condition", "--restart-delay", "--restart-max-attempts", "--restart-window",
+		"--rollback-delay", "--rollback-failure-action", "--rollback-max-failure-ratio", "--rollback-monitor",
+		"--rollback-order", "--rollback-parallelism", "--secret", "--stop-grace-period", "--update-delay",
+		"--update-failure-action", "--update-max-failure-ratio", "--update-monitor", "--update-order", "--update-parallelism",
 		"--annotation", "--attach", "-a", "--blkio-weight", "--blkio-weight-device",
 		"--cgroup-parent", "--cgroupns", "--cidfile", "--cpu-period", "--cpu-quota",
 		"--cpu-rt-period", "--cpu-rt-runtime", "--cpu-shares", "-c", "--cpuset-cpus",
@@ -202,13 +210,25 @@ func parseRunTokens(tokens []string) (RunCommand, error) {
 			break
 		}
 		if strings.HasPrefix(token, "-") {
-			if !strings.HasPrefix(token, "--") && len(token) > 2 && !strings.ContainsFunc(token[1:], func(r rune) bool {
-				_, ok := boolFlags["-"+string(r)]
-				return !ok
-			}) {
-				for _, r := range token[1:] {
-					flags = append(flags, Flag{Name: boolFlags["-"+string(r)], Value: "true"})
+			// In a shorthand cluster only the final flag can consume a value.
+			for len(token) > 2 && token[1] != '-' {
+				mapped, ok := boolFlags[token[:2]]
+				if !ok {
+					break
 				}
+				if token[2] == '=' {
+					enabled, err := strconv.ParseBool(token[3:])
+					if err != nil {
+						return RunCommand{}, NewParseError("invalid boolean %q for %s flag", token[3:], token[:2])
+					}
+					flags = append(flags, Flag{Name: mapped, Value: strconv.FormatBool(enabled)})
+					token = ""
+					break
+				}
+				flags = append(flags, Flag{Name: mapped, Value: "true"})
+				token = "-" + token[2:]
+			}
+			if token == "" {
 				continue
 			}
 			flag, value, consumed, err := parseFlag(token, tokens, i)
@@ -269,6 +289,9 @@ func parseFlag(token string, tokens []string, index int) (string, string, int, e
 				return "", "", 0, NewParseError("missing value for %s flag", name)
 			}
 			return "ignored", token + "=" + tokens[index+1], 1, nil
+		}
+		if !hasValue && index+2 < len(tokens) && !strings.HasPrefix(tokens[index+1], "-") && !slices.Contains([]string{"--publish-all", "--no-healthcheck", "--no-resolve-image", "--quiet", "--with-registry-auth", "--sig-proxy", "--use-api-socket"}, name) {
+			return "", "", 0, NewParseError("ambiguous value after unsupported flag %s", name)
 		}
 		return "ignored", token, 0, nil
 	}
