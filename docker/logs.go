@@ -31,7 +31,10 @@ const (
 // and non-TTY multiplexed stdout/stderr streams.
 func StreamContainerLogs(ctx context.Context, logs io.ReadCloser, logsChan chan<- string, opts LogOptions) error {
 	if opts.TTY {
-		return ReadLogLines(ctx, logs, logsChan, "")
+		stop := context.AfterFunc(ctx, func() { _ = logs.Close() })
+		defer stop()
+		err := ReadLogLines(ctx, logs, logsChan, "")
+		return cmp.Or(ctx.Err(), err)
 	}
 	return StreamMultiplexedLogs(ctx, logs, logsChan)
 }
