@@ -189,7 +189,7 @@ func isZeroValue(value any) bool {
 	case string:
 		return v == ""
 	case []string:
-		return len(v) == 0
+		return v == nil
 	case map[string]any:
 		return len(v) == 0
 	default:

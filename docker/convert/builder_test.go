@@ -203,3 +203,16 @@ func TestLiteralCommandDollars(t *testing.T) {
 		t.Fatalf("command = %q", got)
 	}
 }
+
+func TestEmptyEntrypointClearsImageDefault(t *testing.T) {
+	result, err := convert.Convert("docker run --entrypoint='' alpine echo x; docker run busybox", convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Project.Services["alpine"].Entrypoint; got == nil || len(got) != 0 {
+		t.Fatalf("expected explicit reset:\n%s", result.YAML)
+	}
+	if result.Project.Services["busybox"].Entrypoint != nil {
+		t.Fatal("absent entrypoint must inherit")
+	}
+}

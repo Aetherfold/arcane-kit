@@ -128,8 +128,11 @@ func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Se
 			}
 		case "entrypoint":
 			// docker run --entrypoint takes a single executable, not a command line.
-			if flag.Value != "" {
-				service["entrypoint"] = []string{flag.Value}
+			if flag.Value == "" {
+				// An explicit empty list clears the image's ENTRYPOINT.
+				service["entrypoint"] = []string{}
+			} else {
+				service["entrypoint"] = []string{strings.ReplaceAll(flag.Value, "$", "$$")}
 			}
 		case "healthcheck":
 			service["healthcheck"] = map[string]any{"test": flag.Value}
