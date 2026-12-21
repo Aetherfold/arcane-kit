@@ -7,7 +7,7 @@ replace kit.getarcane.app => ../../kit
 require (
 	github.com/go-openapi/testify/v2 v2.9.0
 	github.com/shirou/gopsutil/v4 v4.26.11
-	kit.getarcane.app v0.8.3
+	kit.getarcane.app v0.9.0
 )
 
 require (
