@@ -1,3 +1,14 @@
+## updater/v0.15.2
+
+### Bug fixes
+
+* bump dependencies([7ec8319](https://github.com/getarcaneapp/kit/commit/7ec8319a4bccafc8b28f245750374dd3dfc2f051) by @kmendell)
+* refuse destructive auto-remove volume recreation([6c788e3](https://github.com/getarcaneapp/kit/commit/6c788e34fdc63100f81249e94f3e3bd008d86bd6) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/updater/v0.15.1...updater/v0.15.2
+
 ## updater/v0.15.1
 
 
