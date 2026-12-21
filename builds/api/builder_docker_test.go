@@ -446,14 +446,14 @@ func TestReadDockerignore_ReturnsOpenError(t *testing.T) {
 	ignorePath := filepath.Join(contextDir, ".dockerignore")
 	require.NoError(t, os.WriteFile(ignorePath, []byte("Dockerfile\n"), 0o000))
 
-	patterns, err := readDockerignore(contextDir)
+	patterns, err := readDockerignore(contextDir, "")
 	require.Error(t, err)
 	assert.Nil(t, patterns)
 	assert.Contains(t, err.Error(), "failed to read .dockerignore")
 }
 
 func TestReadDockerignore_MissingFileHasNoPatterns(t *testing.T) {
-	patterns, err := readDockerignore(t.TempDir())
+	patterns, err := readDockerignore(t.TempDir(), "")
 	require.NoError(t, err)
 	assert.Nil(t, patterns)
 }
@@ -683,4 +683,18 @@ func TestPushDockerImages_FallsBackToDockerConfig(t *testing.T) {
 	service := &Service{}
 	require.NoError(t, service.pushDockerImages(t.Context(), dockerClient, []string{"registry.example.com/app:latest"}, io.Discard))
 	assert.NotEmpty(t, <-authHeaderCh)
+}
+
+func TestDockerfileIgnoreTakesPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{"build.Dockerfile": "FROM scratch\nCOPY app /app\n", ".dockerignore": "app\n", "build.Dockerfile.dockerignore": "omit\n", "app": "needed", "omit": "unneeded"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(data), 0600))
+	}
+	input, err := prepareDockerBuildInput(BuildRequest{ContextDir: dir, Dockerfile: "build.Dockerfile"})
+	require.NoError(t, err)
+	rc, _, err := openDockerBuildContext(input.buildFilesystemInput)
+	require.NoError(t, err)
+	entries := readTarEntries(t, rc)
+	assert.Equal(t, "needed", entries["app"].body)
+	assert.NotContains(t, entries, "omit")
 }

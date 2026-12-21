@@ -116,7 +116,7 @@ func prepareBuildFilesystemInput(req BuildRequest) (buildFilesystemInput, error)
 		dockerfileOutsideCtx = true
 	} else {
 		var err error
-		dockerignorePatterns, err = readDockerignore(contextDir)
+		dockerignorePatterns, err = readDockerignore(contextDir, fullDockerfilePath)
 		if err != nil {
 			return buildFilesystemInput{}, err
 		}
@@ -208,7 +208,7 @@ func openDockerBuildContext(input buildFilesystemInput) (io.ReadCloser, string, 
 	excludes := input.dockerignorePatterns
 	if !input.dockerignoreLoaded {
 		var err error
-		excludes, err = readDockerignore(input.contextDir)
+		excludes, err = readDockerignore(input.contextDir, input.fullDockerfilePath)
 		if err != nil {
 			return nil, "", fmt.Errorf("failed to create build context: %w", err)
 		}
@@ -414,13 +414,24 @@ func (b *Service) buildWithDocker(ctx context.Context, req BuildRequest, fsInput
 	}, nil
 }
 
-func readDockerignore(contextDir string) ([]string, error) {
-	file, err := os.Open(filepath.Join(contextDir, ".dockerignore"))
+func readDockerignore(contextDir, dockerfile string) ([]string, error) {
+	if dockerfile != "" {
+		patterns, err := readIgnoreFile(dockerfile + ".dockerignore")
+		if !errors.Is(err, fs.ErrNotExist) {
+			return patterns, err
+		}
+	}
+	patterns, err := readIgnoreFile(filepath.Join(contextDir, ".dockerignore"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
+	return patterns, err
+}
+
+func readIgnoreFile(name string) ([]string, error) {
+	file, err := os.Open(name)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read .dockerignore: %w", err)
+		return nil, fmt.Errorf("failed to read %s: %w", filepath.Base(name), err)
 	}
 	defer func() { _ = file.Close() }()
 
@@ -456,7 +467,7 @@ func dockerfileExcludedByPatterns(patterns []string, dockerfilePath string) (boo
 }
 
 func dockerfileExcludedByDockerignore(contextDir, dockerfilePath string) (bool, error) {
-	patterns, err := readDockerignore(contextDir)
+	patterns, err := readDockerignore(contextDir, filepath.Join(contextDir, dockerfilePath))
 	if err != nil {
 		return false, err
 	}
