@@ -3,6 +3,7 @@ package convert_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"kit.getarcane.app/docker/convert"
@@ -37,6 +38,9 @@ func TestParseSplitsStatements(t *testing.T) {
 		{name: "background", input: "docker run -d alpine & docker run busybox", want: [][]string{{"detach=true", "alpine"}, {"busybox"}}},
 		{name: "semicolon without spaces", input: "docker run alpine;docker run busybox", want: [][]string{{"alpine"}, {"busybox"}}},
 		{name: "operators inside quotes stay in the argument", input: "docker run alpine sh -c 'echo a; echo b && c'", want: [][]string{{"alpine", "sh", "-c", "echo a; echo b && c"}}},
+		{name: "comment after multiline", input: "docker run alpine 'one\ntwo' # 'ignore\ndocker run nginx", want: [][]string{{"alpine", "one\ntwo"}, {"nginx"}}},
+		{name: "escaped double quote", input: "docker run alpine \"one\\\"\ntwo\"", want: [][]string{{"alpine", "one\"\ntwo"}}},
+		{name: "multiline substitutions", input: "docker run alpine $(echo\nabc) `echo\nxyz`", want: [][]string{{"alpine", "$(echo\nabc)", "`echo\nxyz`"}}},
 		{name: "quoted real newline", input: "docker run -e 'X=a\nb' alpine", want: [][]string{{"environment=X=a\nb", "alpine"}}},
 		{name: "line continuation", input: "docker run \\\n  --name web \\\n  alpine", want: [][]string{{"name=web", "alpine"}}},
 		{name: "trailing comment", input: "docker run alpine # start it", want: [][]string{{"alpine"}}},
@@ -97,5 +101,14 @@ func TestParseBareDashIsIgnored(t *testing.T) {
 	}
 	if got, want := summarizeCommands(commands), [][]string{{"ignored=-", "nginx"}}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("commands = %v, want %v", got, want)
+	}
+}
+
+func BenchmarkMultilineCommand(b *testing.B) {
+	input := "docker run alpine echo '" + strings.Repeat("abcdefghij\n", 400) + "'"
+	for b.Loop() {
+		if _, err := convert.Parse(input); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -105,28 +105,16 @@ func Parse(input string) ([]RunCommand, error) {
 		return nil, NewParseError("docker command must be a non-empty string")
 	}
 
-	// Parse tokenizes input line by line. A line that
-	// go-shellwords rejects (for example an unterminated quote) is joined with the
-	// next line and retried, so a newline inside quotes stays part of the argument.
 	var statements [][]string
-	pending := ""
-	var pendingErr error
-	for line := range strings.SplitSeq(normalized, "\n") {
-		if pendingErr != nil {
-			line = pending + "\n" + line
-		}
+	for len(normalized) > 0 {
+		line, rest := cutLogicalLine(normalized)
 		parsed, err := splitLine(line)
 		if err != nil {
-			pending, pendingErr = line, err
-			continue
+			return nil, NewParseError("parse command tokens: %v", err)
 		}
-		pending, pendingErr = "", nil
 		statements = append(statements, parsed...)
+		normalized = rest
 	}
-	if pendingErr != nil {
-		return nil, NewParseError("parse command tokens: %v", pendingErr)
-	}
-
 	commands := make([]RunCommand, 0, len(statements))
 	for _, statement := range statements {
 		tokens, ok := trimCommandPrefix(statement)
@@ -146,6 +134,45 @@ func Parse(input string) ([]RunCommand, error) {
 	}
 
 	return commands, nil
+}
+
+// cutLogicalLine finds the next unquoted newline without retrying the
+// tokenizer on every growing prefix. Leave tokenization to go-shellwords.
+func cutLogicalLine(input string) (string, string) {
+	var closing byte
+	wordStart := true
+	for i := 0; i < len(input); i++ {
+		c := input[i]
+		if c == '\\' && closing != '\'' {
+			i++
+			wordStart = false
+			continue
+		}
+		if closing != 0 {
+			if c == closing {
+				closing = 0
+			}
+			continue
+		}
+		switch c {
+		case '\n':
+			return input[:i], input[i+1:]
+		case '#':
+			if wordStart {
+				_, rest, _ := strings.Cut(input[i:], "\n")
+				return input[:i], rest
+			}
+		case '\'', '"', '`':
+			closing = c
+		case '$':
+			if i+1 < len(input) && input[i+1] == '(' {
+				closing = ')'
+				i++
+			}
+		}
+		wordStart = c == ' ' || c == '\t' || c == '\r' || c == ';' || c == '&' || c == '|'
+	}
+	return input, ""
 }
 
 // splitLine splits one logical line on the shell control operators
