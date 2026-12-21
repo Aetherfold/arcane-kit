@@ -1,3 +1,14 @@
+## builds/v0.7.2
+
+### Bug fixes
+
+* bump dependencies([158c08b](https://github.com/getarcaneapp/kit/commit/158c08b8d18b9721b92179c8a6c2766009b49eec) by @kmendell)
+* prefer Dockerfile-specific ignore rules in build archives([f0decec](https://github.com/getarcaneapp/kit/commit/f0decec8d79c18ee0b49ee4a01beb335af507c97) by @kmendell)
+
+
+
+**Full Changelog**: https://github.com/getarcaneapp/kit/compare/builds/v0.7.1...builds/v0.7.2
+
 ## builds/v0.7.1
 
 
