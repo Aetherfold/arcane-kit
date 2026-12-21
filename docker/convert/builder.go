@@ -121,7 +121,7 @@ func mapService(cmd RunCommand, networks, volumes map[string]map[string]any) (Se
 			service[flag.Name] = flag.Value
 		case "stop_grace_period":
 			// docker run --stop-timeout is whole seconds; compose needs a duration.
-			if _, err := strconv.ParseUint(flag.Value, 10, 64); err == nil {
+			if _, err := strconv.ParseInt(flag.Value, 10, 64); err == nil {
 				service["stop_grace_period"] = flag.Value + "s"
 			} else {
 				service["stop_grace_period"] = flag.Value

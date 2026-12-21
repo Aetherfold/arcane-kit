@@ -226,3 +226,13 @@ func TestQuotedMountSource(t *testing.T) {
 		t.Fatalf("volumes = %+v", got)
 	}
 }
+
+func TestInfiniteStopTimeout(t *testing.T) {
+	result, err := convert.Convert("docker run --stop-timeout -1 nginx", convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Project.Services["nginx"].StopGracePeriod; got == nil || got.String() != "-1s" {
+		t.Fatalf("grace period = %v", got)
+	}
+}
