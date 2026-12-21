@@ -3,7 +3,6 @@ package convert
 import (
 	"cmp"
 	"encoding/csv"
-	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -40,6 +39,7 @@ func Build(commands []RunCommand, opts Options) (*Document, error) {
 		}
 	}
 
+	nextSuffix := make(map[string]int)
 	for _, cmd := range commands {
 		image, _, _ := strings.Cut(cmd.Image[strings.LastIndex(cmd.Image, "/")+1:], ":")
 		image, _, _ = strings.Cut(image, "@")
@@ -48,8 +48,14 @@ func Build(commands []RunCommand, opts Options) (*Document, error) {
 			kit.Ternary(cmd.Name == "", "app", ""),
 		)
 		name := base
-		for i := 2; slices.Contains(order, name); i++ {
-			name = fmt.Sprintf("%s-%d", base, i)
+		if _, exists := services[name]; exists {
+			for i := max(2, nextSuffix[base]); ; i++ {
+				name = base + "-" + strconv.Itoa(i)
+				if _, taken := services[name]; !taken {
+					nextSuffix[base] = i + 1
+					break
+				}
+			}
 		}
 
 		service, serviceWarnings, err := mapService(cmd, networks, volumes)

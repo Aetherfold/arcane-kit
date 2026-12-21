@@ -236,3 +236,26 @@ func TestInfiniteStopTimeout(t *testing.T) {
 		t.Fatalf("grace period = %v", got)
 	}
 }
+
+func TestServiceSuffixCollisions(t *testing.T) {
+	doc, err := convert.Build([]convert.RunCommand{{Image: "a"}, {Image: "a-2"}, {Image: "a"}, {Image: "a"}}, convert.Options{ExistingComposeYAML: []byte("services:\n  a-3:\n    image: existing\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.ServiceOrder, []string{"a-3", "a", "a-2", "a-4", "a-5"}) {
+		t.Fatalf("service order = %v", doc.ServiceOrder)
+	}
+}
+
+func BenchmarkDuplicateServiceNames(b *testing.B) {
+	commands := make([]convert.RunCommand, 800)
+	for i := range commands {
+		commands[i] = convert.RunCommand{Image: "alpine"}
+	}
+	for b.Loop() {
+		doc, err := convert.Build(commands, convert.Options{})
+		if err != nil || len(doc.Services) != len(commands) {
+			b.Fatalf("build failed: %v", err)
+		}
+	}
+}
