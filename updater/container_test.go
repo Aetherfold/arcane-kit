@@ -16,6 +16,7 @@ import (
 
 	mobyContainer "github.com/moby/moby/api/types/container"
 	mobyImage "github.com/moby/moby/api/types/image"
+	mobyMount "github.com/moby/moby/api/types/mount"
 	mobyNetwork "github.com/moby/moby/api/types/network"
 	mobyClient "github.com/moby/moby/client"
 
@@ -1103,5 +1104,34 @@ func TestUpdateContainerSkipsDockerSocketProxy(t *testing.T) {
 	}
 	if len(recorder.results) != 1 || recorder.results[0].ResourceID != "proxy-id" || recorder.results[0].Status != StatusSkipped {
 		t.Fatalf("RunRecorder results = %#v, want one skipped proxy result", recorder.results)
+	}
+}
+
+func TestAutoRemoveVolumeSafety(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		binds  []string
+		mounts []mobyMount.Mount
+		unsafe bool
+	}{
+		{name: "image volume", unsafe: true},
+		{name: "anonymous bind", binds: []string{"/data"}, unsafe: true},
+		{name: "anonymous mount", mounts: []mobyMount.Mount{{Type: mobyMount.TypeVolume, Target: "/data"}}, unsafe: true},
+		{name: "named bind", binds: []string{"db:/data:ro"}},
+		{name: "named mount", mounts: []mobyMount.Mount{{Type: mobyMount.TypeVolume, Target: "/data", Source: "db"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inspect := mobyContainer.InspectResponse{HostConfig: &mobyContainer.HostConfig{AutoRemove: true, Binds: tc.binds, Mounts: tc.mounts}, Mounts: []mobyContainer.MountPoint{{Type: mobyMount.TypeVolume, Destination: "/data", Name: "db"}}}
+			if got := hasAnonymousVolume(inspect); got != tc.unsafe {
+				t.Fatalf("anonymous = %v", got)
+			}
+			if tc.unsafe {
+				client := newDockerClientForHandler(t, func(w http.ResponseWriter, r *http.Request) { t.Errorf("unexpected Docker request %s", r.URL) })
+				service := newServiceForTest(t, Config{DockerClientProvider: &fakeDockerClientProvider{client: client}})
+				if _, err := service.stopAndRenameStandaloneContainer(t.Context(), client, mobyContainer.Summary{ID: "app"}, inspect); err == nil || !strings.Contains(err.Error(), "anonymous volume") {
+					t.Fatalf("expected refusal before stop, got %v", err)
+				}
+			}
+		})
 	}
 }

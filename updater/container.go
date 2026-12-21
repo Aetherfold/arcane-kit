@@ -373,7 +373,33 @@ func (s *Service) createStartOrRollback(ctx context.Context, dockerClient *mobyC
 	return fmt.Errorf("%w; rollback succeeded", err)
 }
 
+// Inspect assigns names even to anonymous volumes. Only an explicit source
+// proves Docker will retain the volume when an auto-remove container stops.
+func hasAnonymousVolume(inspect mobyContainer.InspectResponse) bool {
+	return slices.ContainsFunc(inspect.Mounts, func(mp mobyContainer.MountPoint) bool {
+		if mp.Type != mobyMount.TypeVolume {
+			return false
+		}
+		for _, m := range inspect.HostConfig.Mounts {
+			if m.Type == mobyMount.TypeVolume && m.Source != "" && path.Clean(m.Target) == path.Clean(mp.Destination) {
+				return false
+			}
+		}
+		for _, bind := range inspect.HostConfig.Binds {
+			source, rest, ok := strings.Cut(bind, ":")
+			target, _, _ := strings.Cut(rest, ":")
+			if ok && source != "" && path.Clean(target) == path.Clean(mp.Destination) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 func (s *Service) stopAndRenameStandaloneContainer(ctx context.Context, dockerClient *mobyClient.Client, cnt mobyContainer.Summary, inspect mobyContainer.InspectResponse) (string, error) {
+	if kit.FromPtr(inspect.HostConfig).AutoRemove && hasAnonymousVolume(inspect) {
+		return "", errors.New("refusing to stop auto-remove container with an anonymous volume")
+	}
 	name := containerSummaryName(cnt)
 	stopCtx, cancelStop := s.opCtx(ctx)
 	_, err := dockerClient.ContainerStop(stopCtx, cnt.ID, mobyClient.ContainerStopOptions{Signal: s.config.LabelPolicy.StopSignal(labelsFromInspect(inspect))})
